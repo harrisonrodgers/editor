@@ -2,3 +2,4 @@ env
 .DS_Store
 nvim-pack-lock.json
 *.crt
+example_files_for_nvim_lsp_and_lint
