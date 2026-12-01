@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Start the rex server, plus sshd if SSH_AUTHORIZED_KEYS is set and Tailscale if REX_TAILSCALE_AUTH_KEY is set.
+# Run by the run scripts at container start; `container logs` shows its output.
+
+ssh_keys=${SSH_AUTHORIZED_KEYS-}
+ts_key=${REX_TAILSCALE_AUTH_KEY-}
+unset SSH_AUTHORIZED_KEYS REX_TAILSCALE_AUTH_KEY # keep them out of rex terminals
+
+if [ -n "$ssh_keys" ]; then
+    sudo install -d -m 755 /etc/ssh/authorized_keys /run/sshd
+    echo "$ssh_keys" | sudo tee "/etc/ssh/authorized_keys/${USER}" >/dev/null
+    sudo /usr/sbin/sshd && echo ",rex-start: sshd started" >&2
+fi
+
+args=()
+if [ -n "$ts_key" ]; then
+    # rex reads the key from a file, not the command line (where `ps` would show it)
+    key_file="${HOME}/.local/state/rex/tailscale-auth-key"
+    mkdir -p "${key_file%/*}"
+    install -m 600 /dev/stdin "$key_file" <<<"$ts_key"
+    args+=(--tailscale --tailscale-hostname "$HOSTNAME" --tailscale-auth-key-file "$key_file"
+        --tailscale-advertise-tag tag:untrusted) # see README.md: limits what a stolen key can do
+fi
+
+# rex gives each terminal a fresh login environment, losing the image's ENV and `env`, so pass on this one (by name)
+for name in $(compgen -e); do
+    case $name in
+    HOME | USER | LOGNAME | SHELL | PWD | OLDPWD | SHLVL | HOSTNAME | TERM | _) ;;
+    *) args+=(--env "$name") ;;
+    esac
+done
+
+exec rex server start "${args[@]}"

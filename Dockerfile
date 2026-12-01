@@ -33,6 +33,7 @@ RUN apt-get update \
     manpages-posix-dev \
     curl \
     ncurses-term \
+    && apt-get -y install --no-install-recommends openssh-server \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /var/log/dpkg.log
 
@@ -88,6 +89,8 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     # nixpkgs#zsh-powerlevel10k # consider, faster, though zsh only
     # terminal multiplexer
     nixpkgs#tmux \
+    # rex terminal server (https://www.superlogical.com/rex); preview channel, as there is no stable one yet
+    https://pkgs.superlogical.com/rex/nix/preview.tar.gz \
     # editors
     # nano as a fallback; neovim is installed below, wrapped with nvim-treesitter
     nixpkgs#nano \
@@ -200,7 +203,7 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     # sql: lint and auto-format
     nixpkgs#sqruff \
     # dockerfiles
-    nixpkgs#hadolint \
+    #nixpkgs#hadolint \
     # terraform .tf files: lint, and a language server (completion, hover; formatting needs the terraform CLI)
     nixpkgs#tflint \
     nixpkgs#terraform-ls \
@@ -299,6 +302,22 @@ RUN mkdir -p "/sandbox/${USER}/repos"
 ## GNUPG (XDG_DATA_HOME instead of ~/.gnupg)
 ENV GNUPGHOME="${HOME}/.local/share/gnupg"
 RUN chmod 700 "${GNUPGHOME}"
+
+## REX + SSHD (started by ~/.local/bin/,rex-start)
+# Login shell zsh, as rex and sshd use it. ~/.local/bin/rex: sshd's PATH has no nix profile.
+# sshd: key-only, only ${USER}, keys written at start from SSH_AUTHORIZED_KEYS.
+RUN echo "${HOME}/.local/state/nix/profile/bin/zsh" | sudo tee -a /etc/shells >/dev/null \
+    && sudo usermod -s "${HOME}/.local/state/nix/profile/bin/zsh" "${USER}" \
+    && sudo "$(command -v rex)" terminfo setup --system \
+    && mkdir -p "${HOME}/.local/bin" \
+    && ln -s ../state/nix/profile/bin/rex "${HOME}/.local/bin/rex" \
+    && printf "%s\n" \
+    "PasswordAuthentication no" \
+    "KbdInteractiveAuthentication no" \
+    "PermitRootLogin no" \
+    "AllowUsers ${USER}" \
+    "AuthorizedKeysFile /etc/ssh/authorized_keys/%u" \
+    | sudo tee /etc/ssh/sshd_config.d/editor.conf >/dev/null
 
 ## BAT THEME (register the custom selenized-light theme from home/.config/bat/themes)
 RUN bat cache --build

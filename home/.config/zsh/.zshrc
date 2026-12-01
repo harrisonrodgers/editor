@@ -2,6 +2,8 @@
 
 # Nix
 source ~/.local/state/nix/profile/etc/profile.d/nix.sh # nix keeps its profile in XDG_STATE_HOME (see the Dockerfile)
+# nix's ncurses misses the system terminfo, where rex's xterm-rex is; the trailing ":" keeps its own path too
+export TERMINFO_DIRS="/usr/share/terminfo:"
 
 ########################################################################################################################
 

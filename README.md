@@ -26,14 +26,16 @@ editor $ _build/docker_build_with_cache.sh      # or _build/docker_build_no_cach
 
 Run it from the repo root: the repo is mounted at `/host` and `env` is read from the current directory.
 
-- If the container (`${USER}-editor`) is already running, the script attaches to it. Otherwise it starts a new one,
+- If the container is already running, the script attaches to it. Otherwise it starts a new one,
   then attaches to tmux session `0` (created if missing), so running the script again opens the same session.
+  `ATTACH=0` only starts the container, e.g. to use [Rex](#rex) instead.
+- The container and its hostname are `<host>-editor`, `<host>` being this machine's short name (e.g. `mac01-editor`).
 - On start, the container sets the git user name and email (hard-coded in the run scripts) and installs the latest
   `claude` (`nix profile add nixpkgs#claude-code`).
 - The scripts run the image tagged with **today's** date. To run an image built on an earlier day, rebuild, or set
   `VERSION` in the run script to the build date.
-- Detaching from tmux leaves the container running. Stop it with `container stop ${USER}-editor` or
-  `docker stop ${USER}-editor`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
+- Detaching from tmux leaves the container running. Stop it with `container stop <host>-editor` or
+  `docker stop <host>-editor`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
 - The container gets `SYS_PTRACE` (for `gdb`, `strace`, `py-spy`). Docker also runs it with seccomp, apparmor and
   systempaths unconfined.
 
@@ -94,6 +96,47 @@ OSC 52 escape sequence, and the terminal puts it on the host OS clipboard. This 
 
 Pasting from the host OS clipboard: use the terminal's paste (Cmd+V / Ctrl+Shift+V). nvim's `"+p` asks the terminal
 for its clipboard (`tmux refresh-client -l`), which many terminals block or ask permission for.
+
+### Rex
+
+[Rex](https://www.superlogical.com/rex) is an alternative to tmux. At container start, `~/.local/bin/,rex-start` starts
+a rex server, reachable in these ways (`container logs <host>-editor` shows what started):
+
+| way         | on when                                      | connect with                                              |
+|-------------|----------------------------------------------|-----------------------------------------------------------|
+| `socket`    | `run-container.sh` (Docker can't forward it) | `rex -S unix://$HOME/.local/state/<host>-editor/rex.sock` |
+| `ssh`       | a public key (`SSH_PUBKEY`, else `~/.ssh/`)  | `rex -S ssh://${USER}@HOST:2222`                          |
+| `tailscale` | `env` sets `REX_TAILSCALE_AUTH_KEY`          | `rex -S https://<host>-editor.<tailnet>.ts.net`           |
+
+- **ssh**: key-only, for `${USER}`, on port 2222 of every host interface. Host keys change each build, so skip the
+  check in `~/.ssh/config`, then connect with `rex -S ssh://editor`:
+
+  ```sshconfig
+  Host editor
+      HostName 127.0.0.1
+      Port 2222
+      User harrison.rodgers
+      StrictHostKeyChecking no
+      UserKnownHostsFile /dev/null
+      LogLevel ERROR
+  ```
+
+- **tailscale**: the container joins the tailnet as its own device (needs MagicDNS and HTTPS certificates), named
+  after the container's hostname (`<host>-editor`) and tagged `tag:untrusted`. The key is in the container's
+  environment, where any process in it can read it, so **limit what a stolen key can do** in the Tailscale admin
+  console:
+  1. Make the auth key **reusable** (the container enrolls on every start), **ephemeral** (old devices are removed
+     once offline), **pre-approved**, **tagged `tag:untrusted`**, and short-lived.
+
+  2. In the access controls, let `tag:untrusted` be owned by you and reached by your devices, but reach nothing
+     itself. Remove the default allow-all rule, which would let it reach everything:
+
+     ```json
+     "tagOwners": { "tag:untrusted": ["autogroup:admin"] },
+     "grants": [{ "src": ["autogroup:member"], "dst": ["tag:untrusted"], "ip": ["*"] }]
+     ```
+
+  A stolen key can then only add ephemeral `tag:untrusted` devices that can't reach any of yours.
 
 ### Claude Code
 
