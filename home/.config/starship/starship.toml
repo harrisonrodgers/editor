@@ -2,8 +2,26 @@
 success_symbol = "[\\$](bold green)"
 error_symbol = "[\\$](bold red)"
 
+[sudo]
+disabled = false
+
+[status]
+disabled = false
+
+[shlvl]
+disabled = false
+
+[memory_usage]
+disabled = false
+
+[hostname]
+ssh_only = false
+
+[username]
+show_always = true
+
 [jobs]
-symbol = '#'
+symbol = "#"
 format = "[$symbol$number]($style)"
 
 [git_status]
@@ -13,8 +31,14 @@ behind = "⇣${count}"
 
 [python]
 symbol = ""
-python_binary = "python3"
+python_binary = "python"
 version_format = "py${major}${minor}"
+
+[time]
+disabled = false
+style = "yellow"
+format = "[$time]($style) "
+time_format = "%H:%M"
 
 [conda]
 symbol = ""
