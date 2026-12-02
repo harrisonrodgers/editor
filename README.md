@@ -26,16 +26,16 @@ editor $ _build/docker_build_with_cache.sh      # or _build/docker_build_no_cach
 
 Run it from the repo root: the repo is mounted at `/host` and `env` is read from the current directory.
 
-- If the container is already running, the script attaches to it. Otherwise it starts a new one,
-  then attaches to tmux session `0` (created if missing), so running the script again opens the same session.
-  `ATTACH=0` only starts the container, e.g. to use [Rex](#rex) instead.
-- The container and its hostname are `<host>-editor`, `<host>` being this machine's short name (e.g. `mac01-editor`).
+- If the container isn't running, the script starts it. Either way it then prints how to connect, with
+  [Rex](#rex) or with tmux session `0` (created if missing), and exits. It doesn't attach itself.
+- On every start, the container's entrypoint starts `cron`.
+- The container and its hostname are `<host>`, this machine's short name (e.g. `mac01`).
 - On start, the container sets the git user name and email (hard-coded in the run scripts) and installs the latest
   `claude` (`nix profile add nixpkgs#claude-code`).
 - The scripts run the image tagged with **today's** date. To run an image built on an earlier day, rebuild, or set
   `VERSION` in the run script to the build date.
-- Detaching from tmux leaves the container running. Stop it with `container stop <host>-editor` or
-  `docker stop <host>-editor`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
+- Detaching from tmux leaves the container running. Stop it with `container stop <host>` or
+  `docker stop <host>`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
 - The container gets `SYS_PTRACE` (for `gdb`, `strace`, `py-spy`). Docker also runs it with seccomp, apparmor and
   systempaths unconfined.
 
@@ -44,7 +44,7 @@ Run it from the repo root: the repo is mounted at `/host` and `env` is read from
 ### Directories
 
 | path                     | what                                                                                 |
-|--------------------------|--------------------------------------------------------------------------------------|
+| ------------------------ | ------------------------------------------------------------------------------------ |
 | `/home/${USER}`          | `$HOME`, from `home/` (zsh, tmux, nvim, git, bat, starship, ruff, typos, ...)        |
 | `/sandbox/${USER}`       | working directory on start                                                           |
 | `/sandbox/${USER}/repos` | for cloning repos into (empty, not persisted)                                        |
@@ -61,7 +61,7 @@ nixpkgs tool, is `~/.local/state/nix/profile`: `use-xdg-base-directories` in `/e
 Set in the `Dockerfile`:
 
 | variable                                                   | value / purpose                                                  |
-|------------------------------------------------------------|------------------------------------------------------------------|
+| ---------------------------------------------------------- | ---------------------------------------------------------------- |
 | `TERM`, `COLORTERM`                                        | `xterm-256color`, `truecolor`                                    |
 | `LANG`, `LC_ALL`                                           | `C.UTF-8`                                                        |
 | `PATH`                                                     | adds `~/.local/state/nix/profile/bin` (nix) and uv's `tool_bin`  |
@@ -88,11 +88,11 @@ The container has no access to the host OS clipboard, so copying goes through th
 OSC 52 escape sequence, and the terminal puts it on the host OS clipboard. This needs a terminal with OSC 52 support
 (e.g. iTerm2, Ghostty, kitty, WezTerm, Windows Terminal; not macOS's Terminal.app) and only works inside tmux.
 
-| what                    | copies to the host OS clipboard                                                         |
-|-------------------------|-----------------------------------------------------------------------------------------|
-| tmux copy mode          | the selection                                                                           |
-| nvim `"+y` / `"*y`      | the yank (nvim's clipboard provider is tmux: `tmux load-buffer -w`)                     |
-| nvim `gx`, `xdg-open`   | the URL / path, instead of opening it (no browser here): `~/.local/bin/xdg-open`        |
+| what                  | copies to the host OS clipboard                                                  |
+| --------------------- | -------------------------------------------------------------------------------- |
+| tmux copy mode        | the selection                                                                    |
+| nvim `"+y` / `"*y`    | the yank (nvim's clipboard provider is tmux: `tmux load-buffer -w`)              |
+| nvim `gx`, `xdg-open` | the URL / path, instead of opening it (no browser here): `~/.local/bin/xdg-open` |
 
 Pasting from the host OS clipboard: use the terminal's paste (Cmd+V / Ctrl+Shift+V). nvim's `"+p` asks the terminal
 for its clipboard (`tmux refresh-client -l`), which many terminals block or ask permission for.
@@ -100,21 +100,21 @@ for its clipboard (`tmux refresh-client -l`), which many terminals block or ask 
 ### Rex
 
 [Rex](https://www.superlogical.com/rex) is an alternative to tmux. At container start, `~/.local/bin/,rex-start` starts
-a rex server, reachable in these ways (`container logs <host>-editor` shows what started):
+a rex server, reachable in these ways (`container logs <host>` shows what started):
 
 | way         | on when                                      | connect with                                              |
-|-------------|----------------------------------------------|-----------------------------------------------------------|
-| `socket`    | `run-container.sh` (Docker can't forward it) | `rex -S unix://$HOME/.local/state/<host>-editor/rex.sock` |
-| `ssh`       | a public key (`SSH_PUBKEY`, else `~/.ssh/`)  | `rex -S ssh://${USER}@HOST:2222`                          |
-| `tailscale` | `env` sets `REX_TAILSCALE_AUTH_KEY`          | `rex -S https://<host>-editor.<tailnet>.ts.net`           |
+| ----------- | -------------------------------------------- | --------------------------------------------------------- |
+| `socket`    | `run-container.sh` (Docker can't forward it) | `rex -S unix://$HOME/.local/state/<host>/rex.sock` |
+| `ssh`       | a public key (`SSH_PUBKEY`, else `~/.ssh/`)  | `rex -S ssh://${USER}@${HOSTNAME}:1137`                   |
+| `tailscale` | `env` sets `REX_TAILSCALE_AUTH_KEY`          | `rex -S https://<host>.<tailnet>.ts.net`           |
 
-- **ssh**: key-only, for `${USER}`, on port 2222 of every host interface. Host keys change each build, so skip the
+- **ssh**: key-only, for `${USER}`, on port 1137 of every host interface. Host keys change each build, so skip the
   check in `~/.ssh/config`, then connect with `rex -S ssh://editor`:
 
   ```sshconfig
   Host editor
       HostName 127.0.0.1
-      Port 2222
+      Port 1137
       User harrison.rodgers
       StrictHostKeyChecking no
       UserKnownHostsFile /dev/null
@@ -122,7 +122,7 @@ a rex server, reachable in these ways (`container logs <host>-editor` shows what
   ```
 
 - **tailscale**: the container joins the tailnet as its own device (needs MagicDNS and HTTPS certificates), named
-  after the container's hostname (`<host>-editor`) and tagged `tag:untrusted`. The key is in the container's
+  after the container's hostname (`<host>`) and tagged `tag:untrusted`. The key is in the container's
   environment, where any process in it can read it, so **limit what a stolen key can do** in the Tailscale admin
   console:
   1. Make the auth key **reusable** (the container enrolls on every start), **ephemeral** (old devices are removed
@@ -166,7 +166,7 @@ hold the rest. The keys are shown on the start screen.
 Runtime folders nvim reads by itself (those holding only a `.gitkeep` are placeholders, ready for the first file):
 
 | folder                          | for                                                                                  |
-|---------------------------------|--------------------------------------------------------------------------------------|
+| ------------------------------- | ------------------------------------------------------------------------------------ |
 | `after/lsp/<server>.lua`        | a language server's config (`return {...}`), applied over nvim-lspconfig's           |
 | `lua/config/lint/<linter>.lua`  | an nvim-lint linter defined or fixed here (loaded by `lua/config/lint/init.lua`)     |
 | `ftplugin/<filetype>.lua`       | settings for a filetype, before nvim's own ftplugin (which may override them)        |
@@ -180,7 +180,7 @@ Runtime folders nvim reads by itself (those holding only a `.gitkeep` are placeh
 Implemented in this configuration, in Lua.
 
 | handmade                     | for                                                                                                        | where                            |
-|------------------------------|------------------------------------------------------------------------------------------------------------|----------------------------------|
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------- |
 | start screen                 | key cheat sheet when nvim starts without a file                                                            | `start_screen.lua`               |
 | completion item display      | kind colors, `[server] detail`, cut-short long items                                                       | `completion.lua`                 |
 | completion docs popup border | same rounded border as the completion menu                                                                 | `completion.lua`                 |
@@ -204,7 +204,7 @@ Implemented in this configuration, in Lua.
 Part of Neovim, no plugin needed.
 
 | builtin                                   | for                                                                                |
-|-------------------------------------------|------------------------------------------------------------------------------------|
+| ----------------------------------------- | ---------------------------------------------------------------------------------- |
 | `vim.pack`                                | plugin manager (`plugins.lua`)                                                     |
 | `nvim.undotree` (`:Undotree`)             | visual undo tree (`packadd` in `init.lua`)                                         |
 | `nvim.difftool` (`:DiffTool`)             | compare two files or directories (`packadd` in `init.lua`)                         |
@@ -229,7 +229,7 @@ Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No
 `nvim-pack-lock.json` is in `.gitignore` and `.dockerignore`), so each build takes the latest.
 
 | plugin                              | for                                         |
-|-------------------------------------|---------------------------------------------|
+| ----------------------------------- | ------------------------------------------- |
 | `selenized.nvim`                    | colorscheme                                 |
 | `nvim-lspconfig`                    | language server definitions                 |
 | `lsp_signature.nvim`                | signature help popup while typing a call    |
@@ -245,7 +245,7 @@ Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No
 Installed by nix: neovim is wrapped with every grammar pre-built.
 
 | source                                               | used for                                                |
-|------------------------------------------------------|---------------------------------------------------------|
+| ---------------------------------------------------- | ------------------------------------------------------- |
 | `nixpkgs#vimPlugins.nvim-treesitter.withAllGrammars` | the plugin, plus parsers and queries for every language |
 | `nixpkgs#tree-sitter`                                | tree-sitter CLI, to build a grammar by hand             |
 
@@ -285,7 +285,7 @@ from `nvim-lspconfig`. Every server reports diagnostics as soon as a file is ope
   Its `SpellCheck` is off (too many false positives on names and code): `typos_lsp` does spelling.
 
 | source                                 | lspconfig name            | used for                       | impl |
-|----------------------------------------|---------------------------|--------------------------------|------|
+| -------------------------------------- | ------------------------- | ------------------------------ | ---- |
 | `nixpkgs#ty`                           | `ty`                      | python                         | rust |
 | `nixpkgs#ruff`                         | `ruff`                    | python                         | rust |
 | `nixpkgs#emmylua-ls`                   | `emmylua_ls`              | lua                            | rust |
@@ -309,7 +309,7 @@ Run by `nvim-lint` (`lua/config/lint/`), for tools without an LSP, when a file i
 after saving. `tflint` reads the saved file (no stdin), so it updates on save.
 
 | source                        | used for   | impl    |
-|-------------------------------|------------|---------|
+| ----------------------------- | ---------- | ------- |
 | `nixpkgs#gitlint`             | git        | python  |
 | `nixpkgs#yamllint`            | yaml       | python  |
 | `nixpkgs#hadolint`            | dockerfile | haskell |
@@ -322,14 +322,14 @@ after saving. `tflint` reads the saved file (no stdin), so it updates on save.
 
 Run by `conform.nvim` on save (`conform.lua`), before the language servers that format (see LSP).
 
-| source                               | used for | impl   |
-|--------------------------------------|----------|--------|
-| `nixpkgs#stylua`                     | lua      | rust   |
-| `nixpkgs#ruff` (fix; format via LSP) | python   | rust   |
-| `nixpkgs#shfmt`                      | sh, bash | go     |
-| `nixpkgs#rumdl` (`rumdl fmt`)        | markdown | rust   |
-| `nixpkgs#buf`                        | protobuf | go     |
-| `nixpkgs#libxml2` (`xmllint`)        | xml      | C      |
+| source                               | used for | impl |
+| ------------------------------------ | -------- | ---- |
+| `nixpkgs#stylua`                     | lua      | rust |
+| `nixpkgs#ruff` (fix; format via LSP) | python   | rust |
+| `nixpkgs#shfmt`                      | sh, bash | go   |
+| `nixpkgs#rumdl` (`rumdl fmt`)        | markdown | rust |
+| `nixpkgs#buf`                        | protobuf | go   |
+| `nixpkgs#libxml2` (`xmllint`)        | xml      | C    |
 
 ### User Configurations
 
@@ -338,7 +338,7 @@ project's own configuration file replaces them. nvim uses all of them; "CLI" say
 run from the shell (e.g. by Claude), where "no" means it needs `--config <file>`.
 
 | file                       | for                                               | CLI | project configuration that replaces it                                     |
-|----------------------------|---------------------------------------------------|-----|----------------------------------------------------------------------------|
+| -------------------------- | ------------------------------------------------- | --- | -------------------------------------------------------------------------- |
 | `stylua/stylua.toml`       | stylua (also 4 spaces)                            | (1) | `stylua.toml`, `.stylua.toml`                                              |
 | `ruff/ruff.toml`           | ruff                                              | yes | `ruff.toml`, `pyproject.toml` `[tool.ruff]`                                |
 | `rumdl/rumdl.toml`         | rumdl (also MD047 off: no required final newline) | yes | `.rumdl.toml`, `rumdl.toml`, `pyproject.toml`                              |
@@ -372,74 +372,74 @@ except the last table (apt). "impl" is the language each is written in.
 
 ### Shell & Terminal
 
-| tool                      | for                                                   | impl |
-|---------------------------|-------------------------------------------------------|------|
-| `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)                | C    |
-| `zsh-fzf-tab`             | tab completion through fzf                            | zsh  |
-| `zsh-syntax-highlighting` | highlights the command line as you type               | zsh  |
-| `starship`                | prompt                                                | rust |
-| `tmux`                    | terminal multiplexer, the session the scripts attach  | C    |
+| tool                      | for                                                  | impl |
+| ------------------------- | ---------------------------------------------------- | ---- |
+| `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)               | C    |
+| `zsh-fzf-tab`             | tab completion through fzf                           | zsh  |
+| `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
+| `starship`                | prompt                                               | rust |
+| `tmux`                    | terminal multiplexer, the session the scripts attach | C    |
 
 ### Editors & Build
 
-| tool                    | for                                                            | impl |
-|-------------------------|----------------------------------------------------------------|------|
-| `neovim`                | editor (see Nvim), wrapped with nvim-treesitter's grammars     | C    |
-| `nano`                  | fallback editor                                                | C    |
-| `gcc`                   | C compiler                                                     | C++  |
-| `tree-sitter`           | tree-sitter CLI: generate / test / build a grammar             | rust |
+| tool          | for                                                        | impl |
+| ------------- | ---------------------------------------------------------- | ---- |
+| `neovim`      | editor (see Nvim), wrapped with nvim-treesitter's grammars | C    |
+| `nano`        | fallback editor                                            | C    |
+| `gcc`         | C compiler                                                 | C++  |
+| `tree-sitter` | tree-sitter CLI: generate / test / build a grammar         | rust |
 
 ### Core CLI
 
-| tool                    | for                                                            | impl |
-|-------------------------|----------------------------------------------------------------|------|
-| `git`                   | version control (merges use mergiraf, see below)               | C    |
-| `less`                  | pager (with `bat` highlighting via `LESSOPEN`)                 | C    |
-| `gawk`                  | awk                                                            | C    |
-| `wget`, `curl`          | downloads, HTTP                                                | C    |
-| `tree`                  | directory tree                                                 | C    |
-| `gnutar`, `zip`/`unzip` | archives                                                       | C    |
-| `file`                  | identify a file's type                                         | C    |
+| tool                    | for                                              | impl |
+| ----------------------- | ------------------------------------------------ | ---- |
+| `git`                   | version control (merges use mergiraf, see below) | C    |
+| `less`                  | pager (with `bat` highlighting via `LESSOPEN`)   | C    |
+| `gawk`                  | awk                                              | C    |
+| `wget`, `curl`          | downloads, HTTP                                  | C    |
+| `tree`                  | directory tree                                   | C    |
+| `gnutar`, `zip`/`unzip` | archives                                         | C    |
+| `file`                  | identify a file's type                           | C    |
 
 ### Modern Replacements
 
-| tool               | replaces                     | for                                                      | impl |
-|--------------------|------------------------------|----------------------------------------------------------|------|
-| `ripgrep` (`rg`)   | `grep`                       | search file contents (respects `.gitignore`)             | rust |
-| `fd`               | `find`                       | find files                                               | rust |
-| `bat`              | `cat` (alias)                | print files with syntax highlighting                     | rust |
-| `eza`              | `ls` (alias)                 | list files, with git status                              | rust |
-| `sd`               | `sed`                        | find & replace, with normal regex syntax: `sd old new f` | rust |
-| `xh`               | `curl`                       | HTTP requests: `xh get url key==value`                   | rust |
+| tool             | replaces      | for                                                      | impl |
+| ---------------- | ------------- | -------------------------------------------------------- | ---- |
+| `ripgrep` (`rg`) | `grep`        | search file contents (respects `.gitignore`)             | rust |
+| `fd`             | `find`        | find files                                               | rust |
+| `bat`            | `cat` (alias) | print files with syntax highlighting                     | rust |
+| `eza`            | `ls` (alias)  | list files, with git status                              | rust |
+| `sd`             | `sed`         | find & replace, with normal regex syntax: `sd old new f` | rust |
+| `xh`             | `curl`        | HTTP requests: `xh get url key==value`                   | rust |
 
 ### Files & Navigation
 
-| tool                     | for                                                            | impl |
-|--------------------------|----------------------------------------------------------------|------|
-| `fzf`                    | fuzzy finder: Ctrl+T files, Ctrl+R history, Alt+C cd           | go   |
-| `direnv`                 | per-directory env vars (`.envrc`)                              | go   |
-| `renameutils`            | bulk rename in your editor (`qmv`, `imv`)                      | C    |
+| tool          | for                                                  | impl |
+| ------------- | ---------------------------------------------------- | ---- |
+| `fzf`         | fuzzy finder: Ctrl+T files, Ctrl+R history, Alt+C cd | go   |
+| `direnv`      | per-directory env vars (`.envrc`)                    | go   |
+| `renameutils` | bulk rename in your editor (`qmv`, `imv`)            | C    |
 
 ### Data & Documents
 
-| tool              | for                                                                  | impl    |
-|-------------------|----------------------------------------------------------------------|---------|
-| `jq`              | query / transform json                                               | C       |
-| `jaq`             | a faster jq clone (mostly the same syntax)                           | rust    |
-| `jc`              | turn command output into json (`ls -l \| jc --ls`)                   | python  |
-| `gron`            | make json greppable (one `path = value` per line)                    | go      |
-| `yq-go` (`yq`)    | query / transform yaml                                               | go      |
-| `jless`           | json viewer: collapsible tree, search                                | rust    |
-| `qsv`             | csv toolkit: select, filter, stats, join, ...                        | rust    |
-| `csvlens`         | csv viewer                                                           | rust    |
-| `hcl2json`        | convert hcl2 (nomad, terraform) to json                              | go      |
-| `sta`             | statistics (mean, stddev, ...) of numbers on stdin                   | C++     |
-| `pandoc`          | convert between markup formats (markdown, html, docx, ...)           | haskell |
+| tool           | for                                                        | impl    |
+| -------------- | ---------------------------------------------------------- | ------- |
+| `jq`           | query / transform json                                     | C       |
+| `jaq`          | a faster jq clone (mostly the same syntax)                 | rust    |
+| `jc`           | turn command output into json (`ls -l \| jc --ls`)         | python  |
+| `gron`         | make json greppable (one `path = value` per line)          | go      |
+| `yq-go` (`yq`) | query / transform yaml                                     | go      |
+| `jless`        | json viewer: collapsible tree, search                      | rust    |
+| `qsv`          | csv toolkit: select, filter, stats, join, ...              | rust    |
+| `csvlens`      | csv viewer                                                 | rust    |
+| `hcl2json`     | convert hcl2 (nomad, terraform) to json                    | go      |
+| `sta`          | statistics (mean, stddev, ...) of numbers on stdin         | C++     |
+| `pandoc`       | convert between markup formats (markdown, html, docx, ...) | haskell |
 
 ### Code Search, Diffs & Merges
 
 | tool              | for                                                                                                                                                                                                                 | impl |
-|-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------|
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | `ast-grep` (`sg`) | search and rewrite code by its syntax tree                                                                                                                                                                          | rust |
 | `delta`           | git's pager: highlighted diffs with line numbers                                                                                                                                                                    | rust |
 | `difftastic`      | structural diff: `difft`, `git ddiff`, `git dlog -p`, `git dshow`                                                                                                                                                   | rust |
@@ -450,97 +450,97 @@ except the last table (apt). "impl" is the language each is written in.
 
 Used by nvim (see Nvim) unless noted; all of them also work on the command line.
 
-| tool                           | for                                                      | impl       |
-|--------------------------------|----------------------------------------------------------|------------|
-| `ty`                           | python type checker / language server                    | rust       |
-| `ruff`                         | python lint + format                                     | rust       |
-| `python314Packages.vulture`    | python unused code (CLI only)                            | python     |
-| `emmylua-ls`                   | lua language server                                      | rust       |
-| `stylua`                       | lua format                                               | rust       |
-| `bash-language-server`         | bash language server                                     | typescript |
-| `shellcheck`                   | shell lint (through bashls in nvim)                      | haskell    |
-| `shfmt`                        | shell format                                             | go         |
-| `biome`                        | json, css, js/ts lint + format                           | rust       |
-| `vscode-langservers-extracted` | json, css, html language servers                         | typescript |
-| `rumdl`                        | markdown lint + format + language server                 | rust       |
-| `tombi`                        | toml lint + format + language server, with schemas       | rust       |
-| `yaml-language-server`         | yaml language server, with schemas                       | typescript |
-| `yamllint`                     | yaml lint                                                | python     |
-| `ansible-lint`                 | ansible playbooks lint (CLI only)                        | python     |
-| `jinja-lsp`                    | jinja language server                                    | rust       |
-| `j2lint`                       | jinja lint                                               | python     |
-| `djlint`                       | html template lint + format (CLI only)                   | python     |
-| `jinja2-cli`                   | render a jinja template (CLI only)                       | python     |
-| `sqruff`                       | sql lint + format                                        | rust       |
-| `dockerfile-language-server`   | dockerfile language server                               | typescript |
-| `hadolint`                     | dockerfile lint                                          | haskell    |
-| `terraform-ls`                 | terraform language server                                | go         |
-| `tflint`                       | terraform lint                                           | go         |
-| `buf`                          | protobuf lint + format, breaking change checks           | go         |
-| `libxml2` (`xmllint`)          | xml lint + format                                        | C          |
-| `vim-language-server`          | vimscript language server                                | typescript |
-| `gitlint`                      | commit message lint                                      | python     |
-| `typos`, `typos-lsp`           | spelling mistakes in code and prose                      | rust       |
-| `harper`                       | grammar (`harper-ls`, `harper-cli`)                      | rust       |
-| `inotify-tools`                | file watching for nvim's LSP client (ty)                 | C          |
+| tool                           | for                                                | impl       |
+| ------------------------------ | -------------------------------------------------- | ---------- |
+| `ty`                           | python type checker / language server              | rust       |
+| `ruff`                         | python lint + format                               | rust       |
+| `python314Packages.vulture`    | python unused code (CLI only)                      | python     |
+| `emmylua-ls`                   | lua language server                                | rust       |
+| `stylua`                       | lua format                                         | rust       |
+| `bash-language-server`         | bash language server                               | typescript |
+| `shellcheck`                   | shell lint (through bashls in nvim)                | haskell    |
+| `shfmt`                        | shell format                                       | go         |
+| `biome`                        | json, css, js/ts lint + format                     | rust       |
+| `vscode-langservers-extracted` | json, css, html language servers                   | typescript |
+| `rumdl`                        | markdown lint + format + language server           | rust       |
+| `tombi`                        | toml lint + format + language server, with schemas | rust       |
+| `yaml-language-server`         | yaml language server, with schemas                 | typescript |
+| `yamllint`                     | yaml lint                                          | python     |
+| `ansible-lint`                 | ansible playbooks lint (CLI only)                  | python     |
+| `jinja-lsp`                    | jinja language server                              | rust       |
+| `j2lint`                       | jinja lint                                         | python     |
+| `djlint`                       | html template lint + format (CLI only)             | python     |
+| `jinja2-cli`                   | render a jinja template (CLI only)                 | python     |
+| `sqruff`                       | sql lint + format                                  | rust       |
+| `dockerfile-language-server`   | dockerfile language server                         | typescript |
+| `hadolint`                     | dockerfile lint                                    | haskell    |
+| `terraform-ls`                 | terraform language server                          | go         |
+| `tflint`                       | terraform lint                                     | go         |
+| `buf`                          | protobuf lint + format, breaking change checks     | go         |
+| `libxml2` (`xmllint`)          | xml lint + format                                  | C          |
+| `vim-language-server`          | vimscript language server                          | typescript |
+| `gitlint`                      | commit message lint                                | python     |
+| `typos`, `typos-lsp`           | spelling mistakes in code and prose                | rust       |
+| `harper`                       | grammar (`harper-ls`, `harper-cli`)                | rust       |
+| `inotify-tools`                | file watching for nvim's LSP client (ty)           | C          |
 
 ### Security & Links
 
-| tool                 | for                                                                         | impl |
-|----------------------|-----------------------------------------------------------------------------|------|
-| `gitleaks`           | find leaked credentials in a repo and its history (`gitleaks git -v`)       | go   |
-| `ripsecrets`         | find secrets in files, fast (made for pre-commit hooks)                     | rust |
-| `lychee`             | broken link checker (markdown, html, ...)                                   | rust |
+| tool         | for                                                                   | impl |
+| ------------ | --------------------------------------------------------------------- | ---- |
+| `gitleaks`   | find leaked credentials in a repo and its history (`gitleaks git -v`) | go   |
+| `ripsecrets` | find secrets in files, fast (made for pre-commit hooks)               | rust |
+| `lychee`     | broken link checker (markdown, html, ...)                             | rust |
 
 ### Debugging, Profiling & Monitoring
 
-| tool                 | for                                                                         | impl |
-|----------------------|-----------------------------------------------------------------------------|------|
-| `htop`               | processes                                                                   | C    |
-| `lsof`               | open files and sockets                                                      | C    |
-| `net-tools`          | `netstat`, `ifconfig`                                                       | C    |
-| `lnav`               | log file viewer                                                             | C++  |
-| `gdb`                | debugger                                                                    | C    |
-| `strace`             | syscall tracer                                                              | C    |
-| `py-spy`             | python sampling profiler                                                    | rust |
-| `hyperfine`          | benchmark commands against each other                                       | rust |
+| tool        | for                                   | impl |
+| ----------- | ------------------------------------- | ---- |
+| `htop`      | processes                             | C    |
+| `lsof`      | open files and sockets                | C    |
+| `net-tools` | `netstat`, `ifconfig`                 | C    |
+| `lnav`      | log file viewer                       | C++  |
+| `gdb`       | debugger                              | C    |
+| `strace`    | syscall tracer                        | C    |
+| `py-spy`    | python sampling profiler              | rust |
+| `hyperfine` | benchmark commands against each other | rust |
 
 ### Network
 
-| tool                       | for                                                                   | impl |
-|----------------------------|-----------------------------------------------------------------------|------|
-| `websocat`                 | websocket client                                                      | rust |
-| `grpcurl`                  | grpc client                                                           | go   |
-| `bind`                     | dns: `dig`, `nslookup`                                                | C    |
-| `prometheus.cli`           | `promtool`: check prometheus rules / configs, query a server          | go   |
+| tool             | for                                                          | impl |
+| ---------------- | ------------------------------------------------------------ | ---- |
+| `websocat`       | websocket client                                             | rust |
+| `grpcurl`        | grpc client                                                  | go   |
+| `bind`           | dns: `dig`, `nslookup`                                       | C    |
+| `prometheus.cli` | `promtool`: check prometheus rules / configs, query a server | go   |
 
 ### Containers & Kubernetes
 
-| tool                       | for                                                                   | impl |
-|----------------------------|-----------------------------------------------------------------------|------|
-| `docker`                   | docker CLI                                                            | go   |
-| `kubectl`                  | kubernetes CLI                                                        | go   |
-| `kustomize`                | kubernetes manifests                                                  | go   |
-| `dive`                     | explore image layers, find wasted space                               | go   |
+| tool        | for                                     | impl |
+| ----------- | --------------------------------------- | ---- |
+| `docker`    | docker CLI                              | go   |
+| `kubectl`   | kubernetes CLI                          | go   |
+| `kustomize` | kubernetes manifests                    | go   |
+| `dive`      | explore image layers, find wasted space | go   |
 
 ### Python
 
 `python3` isn't on PATH: use a micromamba env, or `uv run python`.
 
-| tool                       | for                                                                   | impl |
-|----------------------------|-----------------------------------------------------------------------|------|
-| `micromamba`               | conda envs (`,m`, `,ca`, `,cr` in `.zshrc`)                           | C++  |
-| `uv`                       | venvs, packages, python versions, `uv run`                            | rust |
+| tool         | for                                         | impl |
+| ------------ | ------------------------------------------- | ---- |
+| `micromamba` | conda envs (`,m`, `,ca`, `,cr` in `.zshrc`) | C++  |
+| `uv`         | venvs, packages, python versions, `uv run`  | rust |
 
 ### Container Runtime & Claude Code
 
-| tool                       | for                                                                   | impl    |
-|----------------------------|-----------------------------------------------------------------------|---------|
-| `tini`                     | PID 1: reaps zombies, forwards signals so `stop` is immediate         | C       |
-| `bubblewrap`, `socat`      | Claude Code's sandbox                                                 | C       |
-| `cachix`                   | nix binary cache client                                               | haskell |
+| tool                  | for                                                           | impl    |
+| --------------------- | ------------------------------------------------------------- | ------- |
+| `tini`                | PID 1: reaps zombies, forwards signals so `stop` is immediate | C       |
+| `bubblewrap`, `socat` | Claude Code's sandbox                                         | C       |
+| `cachix`              | nix binary cache client                                       | haskell |
 
 ### From apt
 
-`build-essential` (also a gcc and `make`), `openssh-client`, `sudo`, `curl`, `tzdata`, `ncurses-term`, and man pages
-(`man-db`, `manpages`, `manpages-dev`, `manpages-posix`, `manpages-posix-dev`, `git-man`).
+`build-essential` (also a gcc and `make`), `openssh-client`, `sudo`, `curl`, `cron`, `tzdata`, `ncurses-term`, and man
+pages (`man-db`, `manpages`, `manpages-dev`, `manpages-posix`, `manpages-posix-dev`, `git-man`).

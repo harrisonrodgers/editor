@@ -1,51 +1,63 @@
-[character]
-success_symbol = "[\\$](bold green)"
-error_symbol = "[\\$](bold red)"
-
-[sudo]
-disabled = false
-
-[status]
-disabled = false
-
-[shlvl]
-disabled = false
-
-[memory_usage]
-disabled = false
-
-[hostname]
-ssh_only = false
+# Order: editor tag right after the hostname; $all adds every other module (it skips ones named here).
+# The second line repeats starship's default tail so the custom time sits where the built-in [time] would.
+format = "$username$hostname${custom.editor}$all$line_break$jobs$battery${custom.time_tz}$status$container$netns$os$shell$character"
 
 [username]
 show_always = true
 
-[jobs]
-symbol = "#"
-format = "[$symbol$number]($style)"
+[hostname]
+ssh_only = false
+
+[custom.editor]
+when = true
+format = "[editor](bold purple) in "
+
+# Modules inside $all, in starship's default order
+
+[custom.time_tz]
+command = "TZ=Australia/Sydney date +%H:%M"
+when = true
+style = "yellow"
+format = "[$output]($style) "
+
+[shlvl]
+disabled = false
 
 [git_status]
 ahead = "⇡${count}"
 diverged = "⇕⇡${ahead_count}⇣${behind_count}"
 behind = "⇣${count}"
 
+[nodejs]
+symbol = "nodejs "
+
 [python]
 symbol = ""
 python_binary = "python"
 version_format = "py${major}${minor}"
 
-[time]
-disabled = false
-style = "yellow"
-format = "[$time]($style) "
-time_format = "%H:%M"
-
 [conda]
 symbol = ""
 ignore_base = false
 
-[nodejs]
-symbol = "nodejs "
+[memory_usage]
+disabled = false
+
+[sudo]
+disabled = false
+
+# Second line
+
+[jobs]
+symbol = "#"
+format = "[$symbol$number]($style)"
+
+[status]
+disabled = false
 
 [container]
 disabled = true
+
+[character]
+success_symbol = "[\\$](bold green)"
+error_symbol = "[\\$](bold red)"

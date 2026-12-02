@@ -164,26 +164,35 @@ git() {
     command git "$@"
 }
 
-# Repo: cd to /sandbox/${USER}/repos/<repo>, or to the repos dir itself with no args
+# Repo: cd to a path or repo name under /sandbox/${USER}/repos, picking with fzf when there are no args or several
+# matches
 ,r() {
-    local repos="/sandbox/${USER}/repos"
-    if [[ $# -eq 0 ]]
+    local repos="/sandbox/${USER}/repos" repo
+    local -a repo_paths=( $(_comma_r_paths) ) matches
+    if [[ -n $1 && -d "$repos/$1" ]]
     then
-        cd "$repos"
-    elif [[ -d "$repos/$1" ]]
-    then
-        cd "$repos/$1"
-        ,ca &>/dev/null || true  # best-effort env activation, silently skipped if unsupported
+        repo=$1
     else
-        echo "No such repo: $repos/$1" >&2
-        return 1
+        matches=( ${(M)repo_paths:#*/$1} )
+        (( ${#matches} )) || matches=( $repo_paths )
+        repo="$(print -l -- $matches | fzf --select-1 --exit-0 --query "$1" --prompt 'repo> ')" || {
+            (( $? == 1 )) && echo "No such repo: $1" >&2
+            return 1
+        }
     fi
+    cd "$repos/$repo" || return 1
+    ,ca &>/dev/null || true  # best-effort env activation, silently skipped if unsupported
+}
+
+_comma_r_paths() {
+    local repos="/sandbox/${USER}/repos"
+    local -a repo_dirs=( $repos/(bitbucket|gitlab|github)/*/*(N/) $repos/local/*(N/) )
+    print -l -- ${repo_dirs#$repos/}
 }
 
 _comma_r() {
-    local -a repos
-    repos=( /sandbox/${USER}/repos/*(N/:t) )
-    compadd -a repos
+    local -a repos=( $(_comma_r_paths) )
+    compadd -U -- ${(M)repos:#*${PREFIX}*}
 }
 compdef _comma_r ,r
 
@@ -218,14 +227,25 @@ compdef _comma_r ,r
     fi
 }
 
+# Claude
+,claude_f()  { command claude --model fable "$@" }
+,claude_ff() { command claude --model fable --advisor fable "$@" }
+,claude_o()  { command claude --model opus "$@" }
+,claude_oo() { command claude --model opus --advisor opus "$@" }
+,claude_of() { command claude --model opus --advisor fable "$@" }
+,claude_s()  { command claude --model sonnet "$@" }
+,claude_so() { command claude --model sonnet --advisor opus "$@" }
+,claude_sf() { command claude --model sonnet --advisor fable "$@" }
+,claude_h()  { command claude --model haiku "$@" }
+
 # FZF
 source ~/.config/zsh/fzf/completion.zsh
 source ~/.config/zsh/fzf/key-bindings.zsh
 export FZF_DEFAULT_COMMAND="rg --files --hidden --glob '!.git'" # hidden files, but not git's internals
 # --no-height
 export FZF_DEFAULT_OPTS="
-  --height 90%
-  --no-reverse
+  --height=~66%
+  --layout=reverse
   --color=bg+:#e9e4d0,bg:#fbf3db,spinner:#009c8f,hl:#3a4d53:bold
   --color=fg:#53676d,header:#0072d4,info:#489100,pointer:#009c8f
   --color=marker:#009c8f,fg+:#c25d1e,prompt:#489100,hl+:#3a4d53:bold"

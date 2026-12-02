@@ -32,6 +32,7 @@ RUN apt-get update \
     manpages-posix \
     manpages-posix-dev \
     curl \
+    cron \
     ncurses-term \
     && apt-get -y install --no-install-recommends openssh-server \
     && apt-get clean \
@@ -315,6 +316,7 @@ RUN echo "${HOME}/.local/state/nix/profile/bin/zsh" | sudo tee -a /etc/shells >/
     "PasswordAuthentication no" \
     "KbdInteractiveAuthentication no" \
     "PermitRootLogin no" \
+    "Port 1137" \
     "AllowUsers ${USER}" \
     "AuthorizedKeysFile /etc/ssh/authorized_keys/%u" \
     | sudo tee /etc/ssh/sshd_config.d/editor.conf >/dev/null
@@ -343,7 +345,7 @@ ENV MAMBA_ROOT_PREFIX="/sandbox/${USER}/conda" \
     CONDA_PKGS_DIRS="/sandbox/${USER}/conda/pkgs" \
     CONDARC="/sandbox/${USER}/conda/.condarc"
 
-RUN mkdir -p "${HOME}/.cache/mamba/proc" "${CONDA_ENVS_PATH}" "${CONDA_PKGS_DIRS}"
+RUN mkdir -p "${HOME}/.cache/mamba/proc" "${CONDA_ENVS_PATH}" "${CONDA_PKGS_DIRS}" "/sandbox/${USER}/.conda" "/sandbox/${USER}/.cache/conda"
 
 ## UV
 ENV UV_PROJECT_ENVIRONMENT="/sandbox/${USER}/uv/venv" \
@@ -366,6 +368,9 @@ ENV CLAUDE_CONFIG_DIR="${HOME}/.config/claude"
 ## MAN & COMPLETION (UPDATE DBS AFTER ALL THE ABOVE INSTALLS)
 RUN sudo mandb --create
 
-# CMD: tini as PID 1: `sleep` alone ignores SIGTERM (so stopping waits for the kill timeout) and never reaps orphaned processes
-ENTRYPOINT ["tini", "--"]
+# ENTRYPOINT: tini as PID 1: `sleep` alone ignores SIGTERM (so stopping waits for the kill timeout) and never reaps
+# orphaned processes. Start cron on every container start (a `RUN service cron start` only runs during the build), then
+# exec the command. The ENTRYPOINT is kept when `docker run` is given a command, so this applies to all the run scripts.
+ENTRYPOINT ["tini", "--", "sh", "-c", "sudo service cron start >/dev/null || echo 'cron failed to start' >&2; exec \"$@\"", "entrypoint"]
+
 CMD ["sleep", "infinity"]
