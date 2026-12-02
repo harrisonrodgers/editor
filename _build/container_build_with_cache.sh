@@ -12,13 +12,16 @@ if [ "$bytes" -gt 13500 ]; then
     exit 1
 fi
 
+tag="${USER}-editor:$(date +"%Y-%m-%d")"
+
 container build \
     --cpus 8 \
     --memory 16g \
     --pull \
     -f "$min" \
-    -t ${USER}-editor:`date +"%Y-%m-%d"` \
-    .
+    -t "$tag" \
+    . \
+    && container image tag "$tag" "${USER}-editor:latest"
 
 echo "Running: 'container image ls'"
 container image ls

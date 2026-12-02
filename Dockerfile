@@ -1,4 +1,4 @@
-FROM ubuntu:22.04
+FROM ubuntu:26.04
 
 # The ARG applies to all `apt` use in RUN, but won't persist into the container.
 ARG DEBIAN_FRONTEND=noninteractive
@@ -16,14 +16,15 @@ ENV LC_ALL=C.UTF-8 \
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ## UNMINIMIZE UBUNTU
-RUN { yes || true; } | unminimize
+RUN apt-get update \
+    && apt-get -y install unminimize \
+    && { yes || true; } | unminimize
 
 ## INSTALL
 RUN apt-get update \
     && apt-get -y install \
     sudo \
     tzdata \
-    build-essential \
     openssh-client \
     man-db \
     git-man \
@@ -97,6 +98,7 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#nano \
     # C compiler
     nixpkgs#gcc \
+    nixpkgs#gnumake \
     # tree-sitter CLI: generate / test / build a grammar by hand (nvim-treesitter's install dir is the read-only
     # nix one, so :TSInstall can't add parsers; add them via nix instead)
     nixpkgs#tree-sitter \
@@ -264,7 +266,6 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     # claude code sandbox dependencies
     nixpkgs#bubblewrap \
     nixpkgs#socat \
-    # binary cache client (used at container start: `cachix use claude-code`)
     nixpkgs#cachix \
     # init process (PID 1, see ENTRYPOINT below): reaps zombie processes and forwards signals so `stop` is immediate
     nixpkgs#tini \

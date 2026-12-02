@@ -2,7 +2,7 @@
 
 IMAGE=${USER}-editor
 NAME="${HOSTNAME%%.*}" # also the hostname, as in run-container.sh
-VERSION=$(date +"%Y-%m-%d")
+VERSION=latest
 
 for SSH_PUBKEY in "${SSH_PUBKEY-}" ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [ -r "$SSH_PUBKEY" ] && break; done
 
@@ -53,9 +53,9 @@ docker run \
         "$HOME/.local/bin/,rex-start" || echo ",rex-start failed" >&2
 
         # Install each time spawning a new container to get the latest possible version
-        nix profile add nixpkgs#claude-code --refresh --impure
+        nix profile add nixpkgs#claude-code --refresh --impure || echo "claude-code install failed" >&2
 
         exec sleep infinity
-    ' >/dev/null
+    ' >/dev/null || exit 1
 
 attach

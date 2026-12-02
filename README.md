@@ -11,7 +11,8 @@ editor $ _build/container_build_with_cache.sh   # or _build/container_build_no_c
 editor $ _build/docker_build_with_cache.sh      # or _build/docker_build_no_cache.sh
 ```
 
-- The image is tagged `${USER}-editor:<YYYY-MM-DD>` (the build date). Every build pulls the latest `ubuntu:22.04`.
+- The image is tagged `${USER}-editor:<YYYY-MM-DD>` (the build date) and `${USER}-editor:latest`. Every build pulls
+  the latest `ubuntu:26.04`.
 - The build installs ubuntu base packages, then nix and every tool from `nixpkgs` (see the `PACKAGES` section of the
   `Dockerfile`). It installs neovim with all treesitter grammars, copies `home/` into `$HOME`, installs the nvim plugins
   (latest upstream, no lockfile), and fails if the nvim config doesn't load cleanly.
@@ -32,8 +33,9 @@ Run it from the repo root: the repo is mounted at `/host` and `env` is read from
 - The container and its hostname are `<host>`, this machine's short name (e.g. `mac01`).
 - On start, the container sets the git user name and email (hard-coded in the run scripts) and installs the latest
   `claude` (`nix profile add nixpkgs#claude-code`).
-- The scripts run the image tagged with **today's** date. To run an image built on an earlier day, rebuild, or set
-  `VERSION` in the run script to the build date.
+- The scripts run the `latest` image (the newest build). To run an older build, set `VERSION` in the run script to
+  its date.
+- If installing `claude` fails (e.g. offline), the container keeps running without it.
 - Detaching from tmux leaves the container running. Stop it with `container stop <host>` or
   `docker stop <host>`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
 - The container gets `SYS_PTRACE` (for `gdb`, `strace`, `py-spy`). Docker also runs it with seccomp, apparmor and
@@ -387,6 +389,7 @@ except the last table (apt). "impl" is the language each is written in.
 | `neovim`      | editor (see Nvim), wrapped with nvim-treesitter's grammars | C    |
 | `nano`        | fallback editor                                            | C    |
 | `gcc`         | C compiler                                                 | C++  |
+| `make`        | build tool (`gnumake`)                                     | C    |
 | `tree-sitter` | tree-sitter CLI: generate / test / build a grammar         | rust |
 
 ### Core CLI
@@ -542,5 +545,5 @@ Used by nvim (see Nvim) unless noted; all of them also work on the command line.
 
 ### From apt
 
-`build-essential` (also a gcc and `make`), `openssh-client`, `sudo`, `curl`, `cron`, `tzdata`, `ncurses-term`, and man
-pages (`man-db`, `manpages`, `manpages-dev`, `manpages-posix`, `manpages-posix-dev`, `git-man`).
+`unminimize`, `openssh-client`, `sudo`, `curl`, `cron`, `tzdata`, `ncurses-term`, and man pages
+(`man-db`, `manpages`, `manpages-dev`, `manpages-posix`, `manpages-posix-dev`, `git-man`).
