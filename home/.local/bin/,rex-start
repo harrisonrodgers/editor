@@ -18,7 +18,7 @@ if [ -n "$ts_key" ]; then
     key_file="${HOME}/.local/state/rex/tailscale-auth-key"
     mkdir -p "${key_file%/*}"
     install -m 600 /dev/stdin "$key_file" <<<"$ts_key"
-    args+=(--tailscale --tailscale-hostname "$HOSTNAME" --tailscale-auth-key-file "$key_file"
+    args+=(--tailscale --tailscale-hostname "${HOSTNAME}-editor-rex" --tailscale-auth-key-file "$key_file"
         --tailscale-advertise-tag tag:untrusted) # see README.md: limits what a stolen key can do
 fi
 

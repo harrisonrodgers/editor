@@ -104,9 +104,9 @@ a rex server, reachable in these ways (`container logs <host>` shows what starte
 
 | way         | on when                                      | connect with                                              |
 | ----------- | -------------------------------------------- | --------------------------------------------------------- |
-| `socket`    | `run-container.sh` (Docker can't forward it) | `rex -S unix://$HOME/.local/state/<host>/rex.sock` |
+| `socket`    | `run-container.sh` (Docker can't forward it) | `rex -S unix://$HOME/.local/state/<host>/rex.sock`        |
 | `ssh`       | a public key (`SSH_PUBKEY`, else `~/.ssh/`)  | `rex -S ssh://${USER}@${HOSTNAME}:1137`                   |
-| `tailscale` | `env` sets `REX_TAILSCALE_AUTH_KEY`          | `rex -S https://<host>.<tailnet>.ts.net`           |
+| `tailscale` | `env` sets `REX_TAILSCALE_AUTH_KEY`          | `rex -S https://<host>-editor-rex.<tailnet>.ts.net`       |
 
 - **ssh**: key-only, for `${USER}`, on port 1137 of every host interface. Host keys change each build, so skip the
   check in `~/.ssh/config`, then connect with `rex -S ssh://editor`:
@@ -122,9 +122,9 @@ a rex server, reachable in these ways (`container logs <host>` shows what starte
   ```
 
 - **tailscale**: the container joins the tailnet as its own device (needs MagicDNS and HTTPS certificates), named
-  after the container's hostname (`<host>`) and tagged `tag:untrusted`. The key is in the container's
-  environment, where any process in it can read it, so **limit what a stolen key can do** in the Tailscale admin
-  console:
+  `<host>-editor-rex` (it doesn't have to match the container's hostname, and this way it doesn't clash with this
+  machine on the tailnet) and tagged `tag:untrusted`. The key is in the container's environment, where any process in
+  it can read it, so **limit what a stolen key can do** in the Tailscale admin console:
   1. Make the auth key **reusable** (the container enrolls on every start), **ephemeral** (old devices are removed
      once offline), **pre-approved**, **tagged `tag:untrusted`**, and short-lived.
 
