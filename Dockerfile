@@ -34,6 +34,7 @@ RUN apt-get update \
     manpages-posix-dev \
     curl \
     cron \
+    xz-utils \
     ncurses-term \
     && apt-get -y install --no-install-recommends openssh-server \
     && apt-get clean \
