@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the rex server, plus sshd if SSH_AUTHORIZED_KEYS is set and Tailscale if REX_TAILSCALE_AUTH_KEY is set.
+# Set up rex's agent skill and start the rex server, plus sshd if SSH_AUTHORIZED_KEYS is set and Tailscale if REX_TAILSCALE_AUTH_KEY is set.
 # Run by the run scripts at container start; `container logs` shows its output.
 
 ssh_keys=${SSH_AUTHORIZED_KEYS-}
@@ -29,5 +29,8 @@ for name in $(compgen -e); do
     *) args+=(--env "$name") ;;
     esac
 done
+
+# rex's skill and SessionStart hook, at start (not build) so they also go into a settings.json mounted at run time
+rex skill setup --autostart=false || echo ",rex-start: rex skill setup failed" >&2
 
 exec rex server start "${args[@]}"

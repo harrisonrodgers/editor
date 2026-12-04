@@ -92,8 +92,8 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     # nixpkgs#zsh-powerlevel10k # consider, faster, though zsh only
     # terminal multiplexer
     nixpkgs#tmux \
-    # rex terminal server (https://www.superlogical.com/rex); preview channel, as there is no stable one yet
-    https://pkgs.superlogical.com/rex/nix/preview.tar.gz \
+    # rex terminal server (https://www.superlogical.com/rex/download)
+    https://pkgs.superlogical.com/rex/nix/stable.tar.gz \
     # editors
     # nano as a fallback; neovim is installed below, wrapped with nvim-treesitter
     nixpkgs#nano \

@@ -101,8 +101,9 @@ for its clipboard (`tmux refresh-client -l`), which many terminals block or ask 
 
 ### Rex
 
-[Rex](https://www.superlogical.com/rex) is an alternative to tmux. At container start, `~/.local/bin/,rex-start` starts
-a rex server, reachable in these ways (`container logs <host>` shows what started):
+[Rex](https://www.superlogical.com/rex) is an alternative to tmux. At container start, `~/.local/bin/,rex-start` runs
+`rex skill setup` (rex's skill and hook for Claude Code, into the settings.json mounted at run time) and starts a rex
+server, reachable in these ways (`container logs <host>` shows what started):
 
 | way         | on when                                      | connect with                                              |
 | ----------- | -------------------------------------------- | --------------------------------------------------------- |
