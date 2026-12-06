@@ -380,7 +380,8 @@ except the last table (apt). "impl" is the language each is written in.
 | tool                      | for                                                  | impl |
 | ------------------------- | ---------------------------------------------------- | ---- |
 | `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)               | C    |
-| `zsh-fzf-tab`             | tab completion through fzf                           | zsh  |
+| `zsh-fzf-tab`             | tab completion through fzf (`completion_ui=fzf-tab`) | zsh  |
+| `carapace`                | tab completion: completers for git, docker, ...      | go   |
 | `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
 | `starship`                | prompt                                               | rust |
 | `tmux`                    | terminal multiplexer, the session the scripts attach | C    |

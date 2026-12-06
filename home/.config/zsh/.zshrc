@@ -262,8 +262,17 @@ export FZF_ALT_C_OPTS="--preview 'tree -C {} | head -200'"
 export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:hidden:wrap --bind '?:toggle-preview'"
 export FZF_CTRL_T_OPTS="--preview '((test -f {} && bat --color always {}) || tree -C {}) 2> /dev/null | head -200'"
 
-## FZF-Tab Completion (load after compinit, before syntax highlighting)
-source "${XDG_STATE_HOME}/nix/profile/share/fzf-tab/fzf-tab.plugin.zsh"
+## Tab completion UI (load after compinit, before syntax highlighting)
+# carapace: a binary with its own completers (git, docker, kubectl, ...) shown in zsh's own menu (the `menu` zstyle above);
+#           commands it doesn't know keep their zsh completions
+# fzf-tab:  zsh's completers shown in fzf
+completion_ui=carapace
+if [[ $completion_ui == carapace ]]; then
+    source <(carapace _carapace zsh)
+else
+    source "${XDG_STATE_HOME}/nix/profile/share/fzf-tab/fzf-tab.plugin.zsh"
+fi
+unset completion_ui
 
 zstyle ':completion:*:descriptions' format '[%d]'
 # do not sort git checkout or commit
