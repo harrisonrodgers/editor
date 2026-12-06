@@ -67,32 +67,32 @@ end
 vim.keymap.set("n", "<C-w>D", diagnostics_picker({ bufnr = 0 }), { silent = true, desc = "Diagnostics of this buffer" })
 vim.keymap.set("n", "<space>Q", diagnostics_picker({}), { silent = true, desc = "Diagnostics of all open buffers" })
 
--- The selenized theme maps DiagnosticWarn to cyan (same as Info) and Hint to yellow, so set our own per-severity colors.
----@diagnostic disable-next-line: undefined-field -- _G.selenized is set by the selenized.nvim theme at runtime
-local c = _G.selenized.colors
-
+-- Our own per-severity colors (the theme uses magenta for Warn, blue for Hint), re-applied whenever the palette
+-- changes.
+local palette = require("config/palette")
 local tint = require("config/tint")
-
-local severities = {
-    Error = c.red,
-    Warn = c.orange,
-    Info = c.blue,
-    Hint = c.green,
-}
 
 -- How strongly the virtual text (the text at the end of the line) is drawn: the share of the severity color blended over
 -- the editor background, for the text and for its background. Lower = fainter.
 local VIRTUAL_TEXT_FG_STRENGTH = 0.65
 local VIRTUAL_TEXT_BG_STRENGTH = 0.03
 
-for name, color in pairs(severities) do
-    vim.api.nvim_set_hl(0, "Diagnostic" .. name, { fg = color })
-    vim.api.nvim_set_hl(0, "DiagnosticUnderline" .. name, { underline = true, sp = color })
-    -- Tinted background on the diagnostic sign (these are the default signs, see `signs` in the config above)
-    vim.api.nvim_set_hl(0, "DiagnosticSign" .. name, { bold = true, fg = color, bg = tint(color, c.bg_0, 0.2) })
-    -- Neovim highlights the virtual text prefix and message with the same group, so the background covers both
-    vim.api.nvim_set_hl(0, "DiagnosticVirtualText" .. name, {
-        fg = tint(color, c.bg_0, VIRTUAL_TEXT_FG_STRENGTH),
-        bg = tint(color, c.bg_0, VIRTUAL_TEXT_BG_STRENGTH),
-    })
-end
+palette.on_change("diagnostic", function(c)
+    local severities = {
+        Error = c.red,
+        Warn = c.orange,
+        Info = c.blue,
+        Hint = c.green,
+    }
+    for name, color in pairs(severities) do
+        vim.api.nvim_set_hl(0, "Diagnostic" .. name, { fg = color })
+        vim.api.nvim_set_hl(0, "DiagnosticUnderline" .. name, { underline = true, sp = color })
+        -- Tinted background on the diagnostic sign (these are the default signs, see `signs` in the config above)
+        vim.api.nvim_set_hl(0, "DiagnosticSign" .. name, { bold = true, fg = color, bg = tint(color, c.bg, 0.2) })
+        -- Neovim highlights the virtual text prefix and message with the same group, so the background covers both
+        vim.api.nvim_set_hl(0, "DiagnosticVirtualText" .. name, {
+            fg = tint(color, c.bg, VIRTUAL_TEXT_FG_STRENGTH),
+            bg = tint(color, c.bg, VIRTUAL_TEXT_BG_STRENGTH),
+        })
+    end
+end)

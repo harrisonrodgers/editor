@@ -199,7 +199,8 @@ Implemented in this configuration, in Lua.
 | linters                      | `xmllint`, `j2lint`, `tflint`; `gitlint` reads the buffer (not the saved file) and the user config         | `lint/*.lua`                     |
 | git gutter                   | blank colored signs, fainter once staged; hunk keys (`]h` `[h` `<space>h{p,s,r,d}`), `gb` blame            | `gitsigns.lua`                   |
 | sqruff user config           | used where a project has none: nvim roots the server in `~/.config/sqruff`; zsh's `sqruff` adds `--config` | `after/lsp/sqruff.lua`, `.zshrc` |
-| theme tweaks                 | cursor line, selection, inlay hint, border colors                                                          | `colorscheme.lua`                |
+| terminal theme               | colors from the terminal, following its theme changes; palette `palette.lua`, theme `colors/terminal.lua`   | `watch_term_colors.lua`          |
+| theme tweaks                 | italic comments, bold cursor line number, selection, inlay hint, symbol highlight colors                   | `colorscheme.lua`                |
 | `tint()`                     | blend two colors, for tinted highlights                                                                    | `tint.lua`                       |
 
 ### Builtin
@@ -233,7 +234,7 @@ Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No
 
 | plugin                              | for                                         |
 | ----------------------------------- | ------------------------------------------- |
-| `selenized.nvim`                    | colorscheme                                 |
+| `mini.base16`                       | builds the colorscheme from the palette     |
 | `nvim-lspconfig`                    | language server definitions                 |
 | `lsp_signature.nvim`                | signature help popup while typing a call    |
 | `nvim-lint`                         | linters without an LSP                      |

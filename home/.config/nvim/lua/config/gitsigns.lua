@@ -1,22 +1,25 @@
 -- Configure gitsigns (https://github.com/lewis6991/gitsigns.nvim)
----@diagnostic disable-next-line: undefined-field -- _G.selenized is set by the selenized.nvim theme at runtime
-local c = _G.selenized.colors
+local palette = require("config/palette")
 local tint = require("config/tint")
 
--- The signs are blank cells with a colored background. Staged hunks (already `git add`ed) get a fainter version of the
--- same color. Set before setup(): gitsigns derives the groups that aren't set (number column, line, cursor line, ...)
--- from these when it starts.
-local colors = { Add = "#E2E9C1", Change = "#DDE4F2", Delete = "#F7E0C3" }
-local STAGED_STRENGTH = 0.5 -- share of the color blended over the editor background for staged hunks
-for kind, color in pairs(colors) do
-    vim.api.nvim_set_hl(0, "GitSigns" .. kind, { bg = color })
-    vim.api.nvim_set_hl(0, "GitSignsStaged" .. kind, { bg = tint(color, c.bg_0, STAGED_STRENGTH) })
-end
--- a changed line followed by deleted ones, and lines deleted at the top of the file: shown as a deletion
-for _, prefix in ipairs({ "GitSigns", "GitSignsStaged" }) do
-    vim.api.nvim_set_hl(0, prefix .. "Changedelete", { link = prefix .. "Delete" })
-    vim.api.nvim_set_hl(0, prefix .. "Topdelete", { link = prefix .. "Delete" })
-end
+-- The signs are blank cells with a colored background: a palette color blended over the editor background. Staged hunks
+-- (already `git add`ed) get a fainter version. Set before setup(): gitsigns derives the groups that aren't set (number
+-- column, line, cursor line, ...) from these when it starts. Re-applied whenever the palette changes.
+local STRENGTH = { Add = 0.22, Change = 0.14, Delete = 0.25 } -- share of the color blended over the background
+local STAGED_STRENGTH = 0.5 -- share of the unstaged sign color blended over the editor background for staged hunks
+palette.on_change("gitsigns", function(c)
+    local base = { Add = c.green, Change = c.blue, Delete = c.orange }
+    for kind, color in pairs(base) do
+        local sign = tint(color, c.bg, STRENGTH[kind])
+        vim.api.nvim_set_hl(0, "GitSigns" .. kind, { bg = sign })
+        vim.api.nvim_set_hl(0, "GitSignsStaged" .. kind, { bg = tint(sign, c.bg, STAGED_STRENGTH) })
+    end
+    -- a changed line followed by deleted ones, and lines deleted at the top of the file: shown as a deletion
+    for _, prefix in ipairs({ "GitSigns", "GitSignsStaged" }) do
+        vim.api.nvim_set_hl(0, prefix .. "Changedelete", { link = prefix .. "Delete" })
+        vim.api.nvim_set_hl(0, prefix .. "Topdelete", { link = prefix .. "Delete" })
+    end
+end)
 
 local blank = {
     add = { text = " " },

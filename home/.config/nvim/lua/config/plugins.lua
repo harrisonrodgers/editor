@@ -4,8 +4,8 @@
 --   Update:  :lua vim.pack.update()   (review the buffer, :write to confirm, :quit to discard)
 --   Remove:  delete the plugin from the list below, then :lua vim.pack.del({ "<name>" })
 vim.pack.add({
-    -- Theme
-    "https://github.com/calind/selenized.nvim",
+    -- Theme: builds the colorscheme from a palette (lua/config/palette.lua, colors/terminal.lua)
+    "https://github.com/nvim-mini/mini.base16",
 
     -- Misc
     --"https://github.com/unblevable/quick-scope",
