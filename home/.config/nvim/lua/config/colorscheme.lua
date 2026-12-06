@@ -66,6 +66,12 @@ palette.on_change("colorscheme", function(c)
     for kind, color in pairs(kind_colors) do
         vim.api.nvim_set_hl(0, "CompletionKind" .. kind, { fg = color })
     end
+
+    -- Telescope: the floats' background (NormalFloat) instead of the editor's. Telescope links its windows to Normal by
+    -- default, so a picker had the same background as the code behind it and looked fully transparent. The prompt,
+    -- results and preview windows (and their borders) link to these two groups.
+    vim.api.nvim_set_hl(0, "TelescopeNormal", { link = "NormalFloat" })
+    add_attributes("TelescopeBorder", { bg = vim.api.nvim_get_hl(0, { name = "NormalFloat", link = false }).bg })
 end)
 
 vim.cmd.colorscheme("terminal")

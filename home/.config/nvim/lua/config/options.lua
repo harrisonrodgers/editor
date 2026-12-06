@@ -30,9 +30,11 @@ vim.o.winborder = "rounded"
 vim.o.pumborder = "rounded"
 vim.o.pumheight = 12 -- show at most 12 completion items, scroll for the rest
 
--- Slight transparency (0-100) for the completion menu and for floating windows
-vim.o.pumblend = 10
-vim.o.winblend = 10
+-- Slight transparency (0-100) for the completion menu and floating windows. nvim draws the text behind a blended float
+-- faded toward its background; Rex's "Improve text contrast" setting brightens that faint text again, making floats
+-- look fully see-through, so it needs to be off (or set both to 0).
+vim.o.pumblend = 6
+vim.o.winblend = 6
 
 -- Spaces and Tabs.
 vim.opt.expandtab = true -- Use spaces instead of tabs.
