@@ -243,12 +243,21 @@ source ~/.config/zsh/fzf/completion.zsh
 source ~/.config/zsh/fzf/key-bindings.zsh
 export FZF_DEFAULT_COMMAND="rg --files --hidden --glob '!.git'" # hidden files, but not git's internals
 # --no-height
+# Colors: the terminal's own (16 ANSI colors, -1 = its default fg/bg), so fzf follows the terminal theme. The selected
+# row is in reverse video across the full width (--highlight-line); matches are bold. The scrollbar is a heavy line in
+# the text color, also beside previews (by default a thin, dim line in the border color, faint in some themes). The
+# gutter (the left column with the pointer and marks) is blank, pointer included (the reversed row marks the current
+# line): its default "▌" in the text color is a solid bar, black in light themes and white in dark ones. fzf requires
+# the column to be 1 wide, so it cannot be removed.
 export FZF_DEFAULT_OPTS="
   --height=~66%
   --layout=reverse
-  --color=bg+:#e9e4d0,bg:#fbf3db,spinner:#009c8f,hl:#3a4d53:bold
-  --color=fg:#53676d,header:#0072d4,info:#489100,pointer:#009c8f
-  --color=marker:#009c8f,fg+:#c25d1e,prompt:#489100,hl+:#3a4d53:bold"
+  --highlight-line
+  --scrollbar=┃┃
+  --gutter=' '
+  --pointer=' '
+  --color=16,fg:-1,bg:-1,hl:-1:bold,fg+:-1:reverse,bg+:-1,hl+:-1:bold:reverse,gutter:-1
+  --color=header:4,info:2,prompt:2,pointer:6,marker:6,spinner:6,scrollbar:-1:regular,preview-scrollbar:-1:regular"
 export FZF_ALT_C_OPTS="--preview 'tree -C {} | head -200'"
 export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:hidden:wrap --bind '?:toggle-preview'"
 export FZF_CTRL_T_OPTS="--preview '((test -f {} && bat --color always {}) || tree -C {}) 2> /dev/null | head -200'"
