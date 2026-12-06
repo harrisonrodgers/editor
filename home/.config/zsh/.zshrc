@@ -276,29 +276,27 @@ zstyle ':completion:*:git-switch:*' sort false
 _git_refs_newest_first() { "$@" --sort=-committerdate }
 zstyle ':completion:*:headrefs' command -_git_refs_newest_first
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-# fzf-tab's defaults are bright colors meant for dark terminals; use the selenized light palette instead (truecolor).
-# Plain candidates get fg_0. Group headers/candidates are colored by group number (1st group gets the 1st color, ...) and
-# fzf-tab does not wrap around: groups past the end of the list get no color. So groups 1-8 are the 8 selenized hues
-# (blue first) and groups 9-16 are hues halfway between neighbouring selenized hues, at the same lightness/chroma.
+# fzf-tab colors: the terminal's own ANSI colors (fzf-tab's defaults are bright colors meant for dark terminals).
+# Plain candidates get the terminal's default fg. Group headers/candidates are colored by group number (1st group gets
+# the 1st color, ...) and fzf-tab does not wrap around: groups past the end of the list get no color. So groups 1-6 are
+# the 6 ANSI hues (blue first) and groups 7-12 their bright variants (ANSI 9-14, often near-copies of 1-6).
 # Every escape starts with 0; (reset) because fzf carries ANSI state over from the previous line, so an unreset bold or
 # color would leak into the following lines.
-zstyle ':fzf-tab:*' default-color $'\033[0;38;2;83;103;109m'
+zstyle ':fzf-tab:*' default-color $'\033[0;39m'
 () {
-  local -a rgb=(
-    "0;114;212" "72;145;0" "173;137;0" "202;72;152" "210;33;45" "0;156;143" "194;93;30" "135;98;198" # selenized
-    "0;142;181" "135;141;0" "210;51;106" "95;105;212" "187;115;0" "0;154;99" "171;85;183" "204;69;28" # in-between hues
-  )
+  local -a sgr=(34 32 33 35 31 36 94 92 93 95 91 96) # blue green yellow magenta red cyan, then the bright ones
   local -a colors
   local c
-  for c in $rgb; do colors+=($'\033[0;38;2;'$c'm'); done
+  for c in $sgr; do colors+=($'\033[0;'$c'm'); done
   zstyle ':fzf-tab:*' group-colors "${colors[@]}"
 }
-# fzf-tab clears FZF_DEFAULT_OPTS by default, which drops the selenized --color settings above (the selected row and
-# gutter then fall back to fzf's own, dark-looking colors); its own --height/--layout flags still win over ours
+# fzf-tab clears FZF_DEFAULT_OPTS by default, which drops the --color settings above (the selected row and gutter then
+# fall back to fzf's own, dark-looking colors); its own --height/--layout flags still win over ours
 zstyle ':fzf-tab:*' use-fzf-default-opts yes
 # NO_CASE_GLOB lets completion insert a capital from a match (`pre` -> `preD` with PRED-* and prediction_* dirs);
-# fzf's smart case would then match case-sensitively and show nothing, so ignore case like the completion does
-zstyle ':fzf-tab:*' fzf-flags -i
+# fzf's smart case would then match case-sensitively and show nothing, so ignore case like the completion does.
+# --no-highlight-line: the selected candidate is reversed only under its text, not across the rest of the row.
+zstyle ':fzf-tab:*' fzf-flags -i --no-highlight-line
 # give a preview of directory by eza when completing cd
 zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
 
