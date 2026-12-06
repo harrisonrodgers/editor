@@ -32,31 +32,37 @@ local function truncate(text, max_width)
     return vim.fn.strcharpart(text, 0, chars) .. "…"
 end
 
--- The docs popup next to the completion menu is a plain float that nvim creates itself, and 'pumborder' doesn't reach it,
--- so give it the same border as the menu whenever the selection changes. It's recognized by being an unfocusable,
--- minimal-style, scratch float without a border; the later runs catch it after the docs have been resolved and resized.
+-- The docs popup next to the completion menu is a float that nvim creates itself, and 'pumborder' doesn't reach it, so
+-- give it the same border as the menu. TODO: replace with 'completepopup' (border:...) once nvim has it (PR #40943,
+-- issue #38248).
+-- The popup is drawn either right away (the item already has docs) or later, when the LSP server's resolve reply comes
+-- in, long after CompleteChanged. So instead of reacting to an event, watch for floats being drawn while the menu is
+-- open (the workaround from #38248), and border the one complete_info() names as the docs popup.
+-- complete_info() returns preview_winid only when "selected" is also asked for (#38248), so ask for both.
+local docs_border_pending = false
 local function border_docs_popup()
-    for _, win in ipairs(vim.api.nvim_list_wins()) do
-        local cfg = vim.api.nvim_win_get_config(win)
-        local buf = vim.api.nvim_win_get_buf(win)
-        if
-            cfg.relative == "editor"
-            and cfg.border == "none"
-            and not cfg.focusable
-            and cfg.style == "minimal"
-            and vim.bo[buf].buftype == "nofile"
-            and vim.bo[buf].bufhidden == "wipe"
-        then
-            ---@diagnostic disable-next-line: assign-type-mismatch -- 'pumborder' takes the same border names as a window
-            vim.api.nvim_win_set_config(win, { border = vim.o.pumborder ~= "" and vim.o.pumborder or "rounded" })
-        end
+    docs_border_pending = false
+    if vim.fn.pumvisible() == 0 then
+        return
+    end
+    local win = vim.fn.complete_info({ "selected", "preview_winid" }).preview_winid
+    if not win or not vim.api.nvim_win_is_valid(win) then
+        return
+    end
+    if vim.api.nvim_win_get_config(win).border == "none" then
+        ---@diagnostic disable-next-line: assign-type-mismatch -- 'pumborder' takes the same border names as a window
+        vim.api.nvim_win_set_config(win, { border = vim.o.pumborder ~= "" and vim.o.pumborder or "rounded" })
     end
 end
-vim.api.nvim_create_autocmd("CompleteChanged", {
-    callback = function()
-        for _, delay in ipairs({ 20, 150, 500 }) do
-            vim.defer_fn(border_docs_popup, delay)
+vim.api.nvim_set_decoration_provider(vim.api.nvim_create_namespace("completion_docs_border"), {
+    -- Runs on every redraw of every window: only floats drawn while the menu is open are worth a (scheduled) look.
+    -- Changing the window inside a redraw isn't allowed, hence vim.schedule; the pending flag runs it once per redraw.
+    on_win = function(_, win)
+        if not docs_border_pending and vim.fn.pumvisible() == 1 and vim.api.nvim_win_get_config(win).relative ~= "" then
+            docs_border_pending = true
+            vim.schedule(border_docs_popup)
         end
+        return false -- no per-line callbacks needed
     end,
 })
 
