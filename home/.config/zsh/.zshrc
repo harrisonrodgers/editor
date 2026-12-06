@@ -45,7 +45,7 @@ mkdir -p \
 # GNU ls: use dircolors if available
 if command -v dircolors >/dev/null 2>&1; then
     eval "$(dircolors -b ~/.dircolors 2>/dev/null || dircolors -b)"
-    # Selenized dircolors (just default with one override)
+    # The default dircolors with a few overrides (ANSI colors, so the terminal theme sets the real colors)
     export LS_COLORS="$LS_COLORS:ow=1;7;34:st=30;44:su=30;41"
 fi
 
@@ -105,7 +105,7 @@ alias vim='nvim'
 alias ls='eza --git --binary'
 alias cat='bat'
 
-# Less/man colors, tuned for Selenized light (ANSI indices, so the terminal palette sets the real colors)
+# Less/man colors (ANSI indices, so the terminal theme sets the real colors)
 export LESS_TERMCAP_mb=$'\e[1;32m'    # blink -> bold green
 export LESS_TERMCAP_md=$'\e[1;32m'    # bold (headings, options) -> bold green
 export LESS_TERMCAP_me=$'\e[0m'       # end bold/blink
