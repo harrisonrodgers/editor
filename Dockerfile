@@ -3,7 +3,7 @@ FROM ubuntu:26.04
 # The ARG applies to all `apt` use in RUN, but won't persist into the container.
 ARG DEBIAN_FRONTEND=noninteractive
 
-## TERM (matters to apps like ZSH/TMUX/...)
+## TERM (matters to apps like zsh, nvim, ...)
 ENV TERM=xterm-256color \
     COLORTERM=truecolor
 
@@ -93,7 +93,6 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#starship \
     # nixpkgs#zsh-powerlevel10k # consider, faster, though zsh only
     # terminal multiplexer
-    nixpkgs#tmux \
     # rex terminal server (https://www.superlogical.com/rex/download)
     https://pkgs.superlogical.com/rex/nix/stable.tar.gz \
     # editors

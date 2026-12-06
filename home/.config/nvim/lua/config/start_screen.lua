@@ -84,7 +84,7 @@ local sections = {
     },
     {
         title = "Clipboard",
-        note = "the host OS clipboard, through tmux (OSC 52)",
+        note = "the host OS clipboard, through the terminal (OSC 52)",
         items = {
             { '"+y', 'yank to the OS clipboard ("+yy a line)' },
             { "gx", "copy the URL under the cursor" },

@@ -28,7 +28,7 @@ editor $ _build/docker_build_with_cache.sh      # or _build/docker_build_no_cach
 Run it from the repo root: the repo is mounted at `/host` and `env` is read from the current directory.
 
 - If the container isn't running, the script starts it. Either way it then prints how to connect, with
-  [Rex](#rex) or with tmux session `0` (created if missing), and exits. It doesn't attach itself.
+  [Rex](#rex) or a plain shell (`exec ... zsh -l`), and exits. It doesn't attach itself.
 - On every start, the container's entrypoint starts `cron`.
 - The container and its hostname are `<host>`, this machine's short name (e.g. `mac01`).
 - On start, the container sets the git user name and email (hard-coded in the run scripts) and installs the latest
@@ -36,7 +36,7 @@ Run it from the repo root: the repo is mounted at `/host` and `env` is read from
 - The scripts run the `latest` image (the newest build). To run an older build, set `VERSION` in the run script to
   its date.
 - If installing `claude` fails (e.g. offline), the container keeps running without it.
-- Detaching from tmux leaves the container running. Stop it with `container stop <host>` or
+- Disconnecting leaves the container running. Stop it with `container stop <host>` or
   `docker stop <host>`. It is started with `--rm`, so stopping deletes it: only `/host` survives.
 - The container gets `SYS_PTRACE` (for `gdb`, `strace`, `py-spy`). Docker also runs it with seccomp, apparmor and
   systempaths unconfined.
@@ -47,7 +47,7 @@ Run it from the repo root: the repo is mounted at `/host` and `env` is read from
 
 | path                     | what                                                                                 |
 | ------------------------ | ------------------------------------------------------------------------------------ |
-| `/home/${USER}`          | `$HOME`, from `home/` (zsh, tmux, nvim, git, bat, starship, ruff, typos, ...)        |
+| `/home/${USER}`          | `$HOME`, from `home/` (zsh, nvim, git, bat, starship, atuin, television, ...)        |
 | `/sandbox/${USER}`       | working directory on start                                                           |
 | `/sandbox/${USER}/repos` | for cloning repos into (empty, not persisted)                                        |
 | `/sandbox/${USER}/conda` | micromamba root: `envs/`, `pkgs/`, `.condarc` (conda-forge, then defaults)           |
@@ -85,23 +85,21 @@ every `.envrc` under `/sandbox/${USER}/repos` (`~/.config/direnv/config.toml`); 
 
 ### Clipboard
 
-The container has no access to the host OS clipboard, so copying goes through the terminal instead: tmux has
-`set-clipboard on` (`~/.config/tmux/tmux.conf`), which sends whatever is copied in tmux on to the outer terminal as an
-OSC 52 escape sequence, and the terminal puts it on the host OS clipboard. This needs a terminal with OSC 52 support
-(e.g. iTerm2, Ghostty, kitty, WezTerm, Windows Terminal; not macOS's Terminal.app) and only works inside tmux.
+The container has no access to the host OS clipboard, so copying goes through the terminal instead: programs send
+what they copy to the terminal as an OSC 52 escape sequence, and Rex puts it on the host OS clipboard.
 
 | what                  | copies to the host OS clipboard                                                  |
 | --------------------- | -------------------------------------------------------------------------------- |
-| tmux copy mode        | the selection                                                                    |
-| nvim `"+y` / `"*y`    | the yank (nvim's clipboard provider is tmux: `tmux load-buffer -w`)              |
-| nvim `gx`, `xdg-open` | the URL / path, instead of opening it (no browser here): `~/.local/bin/xdg-open` |
+| Rex's own selection   | the selection                                                                    |
+| nvim `"+y` / `"*y`    | the yank (nvim's clipboard provider is OSC 52: `vim.g.clipboard = "osc52"`)      |
+| nvim `gx`, `xdg-open` | the URL / path, instead of opening it (no browser: `vim.ui.open`, `xdg-open`)    |
 
 Pasting from the host OS clipboard: use the terminal's paste (Cmd+V / Ctrl+Shift+V). nvim's `"+p` asks the terminal
-for its clipboard (`tmux refresh-client -l`), which many terminals block or ask permission for.
+for its clipboard (an OSC 52 query), which many terminals block or ask permission for.
 
 ### Rex
 
-[Rex](https://www.superlogical.com/rex) is an alternative to tmux. At container start, `~/.local/bin/,rex-start` runs
+[Rex](https://www.superlogical.com/rex) is the terminal multiplexer (sessions, tabs, panes). At container start, `~/.local/bin/,rex-start` runs
 `rex skill setup` (rex's skill and hook for Claude Code, into the settings.json mounted at run time) and starts a rex
 server, reachable in these ways (`container logs <host>` shows what started):
 
@@ -385,7 +383,6 @@ except the last table (apt). "impl" is the language each is written in.
 | `television`              | Ctrl+T picker by command; `tv git-repos`, `,r`       | rust |
 | `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
 | `starship`                | prompt                                               | rust |
-| `tmux`                    | terminal multiplexer, the session the scripts attach | C    |
 
 ### Editors & Build
 

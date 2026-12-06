@@ -3,6 +3,18 @@
 -- Reducing the updatetime will improve responsiveness of the CursorHold autocommand event.
 vim.opt.updatetime = 100
 
+-- Clipboard: the terminal's, through OSC 52 (the container has no host OS clipboard; Rex passes the copy on). nvim
+-- would only pick OSC 52 by itself if the terminal answers its capability query, so set it.
+vim.g.clipboard = "osc52"
+
+-- gx / vim.ui.open: there's no browser here, so copy the URL / path to the host OS clipboard instead. Through the
+-- clipboard above, as a child process like xdg-open has no terminal to send OSC 52 to.
+vim.ui.open = function(path)
+    vim.fn.setreg("+", path)
+    vim.notify("Copied to OS clipboard: " .. path)
+    return nil, nil
+end
+
 -- Number column.
 vim.opt.number = true -- Enable line number column.
 vim.opt.numberwidth = 1 -- Reduce minimum number of columns for the line number column.

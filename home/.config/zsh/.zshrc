@@ -18,7 +18,7 @@ export XDG_STATE_HOME="${HOME}/.local/state"
 export XDG_DATA_HOME="${HOME}/.local/share"
 export XDG_BIN_HOME="${HOME}/.local/bin"
 
-typeset -U path # keep PATH entries unique, so nested shells (tmux, subshells) don't stack duplicates
+typeset -U path # keep PATH entries unique, so nested shells don't stack duplicates
 path=("${XDG_BIN_HOME}" $path) # assign via the array: assigning the PATH string would bypass the uniqueness
 
 # Use XDG Base Directory Specification: https://wiki.archlinux.org/title/XDG_Base_Directory

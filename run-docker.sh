@@ -8,7 +8,7 @@ for SSH_PUBKEY in "${SSH_PUBKEY-}" ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub; do [
 
 attach() {
     [ -r "$SSH_PUBKEY" ] && echo "rex -S ssh://${USER}@${HOSTNAME}:1137"
-    echo "To attach run: docker exec -it \"${NAME}\" tmux new-session -A -s 0"
+    echo "Or a plain shell: docker exec -it \"${NAME}\" zsh -l"
     exit 0
 }
 
