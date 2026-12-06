@@ -1,6 +1,6 @@
 {
     "model": "opus",
-    "theme": "light",
+    "theme": "light-ansi",
     "tui": "fullscreen",
     "spinnerTipsEnabled": false,
     "spinnerVerbs": {
