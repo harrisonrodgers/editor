@@ -19,7 +19,7 @@ end
 vim.opt.number = true -- Enable line number column.
 vim.opt.numberwidth = 1 -- Reduce minimum number of columns for the line number column.
 
--- Highlighing.
+-- Highlighting.
 vim.opt.cursorline = true -- Highlight the line that the cursor is on.
 vim.opt.colorcolumn = "121" -- Highlight the column specified.
 
@@ -37,7 +37,7 @@ vim.o.winblend = 10
 -- Spaces and Tabs.
 vim.opt.expandtab = true -- Use spaces instead of tabs.
 vim.opt.tabstop = 4 -- Set the number of spaces a tab takes up.
-vim.opt.shiftwidth = 4 -- Set the nummber of spaces to use for (auto)indent.
+vim.opt.shiftwidth = 4 -- Set the number of spaces to use for (auto)indent.
 
 -- Show special characters (tabs as ">", trailing spaces as "-", non-breakable space as "+")
 vim.opt.list = true

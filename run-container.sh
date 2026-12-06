@@ -33,6 +33,7 @@ if [ -r "$SSH_PUBKEY" ]; then
     rex_args+=(--publish "0.0.0.0:1137:1137" --env "SSH_AUTHORIZED_KEYS=$(cat "$SSH_PUBKEY")")
 fi
 
+# shellcheck disable=SC2016 # the `bash -lc` script is single-quoted on purpose: it expands in the container
 container run \
     --cpus 8 \
     --memory 16g \

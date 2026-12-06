@@ -4,9 +4,9 @@
 # (this also strips a `# syntax=` directive, so don't add one)
 min=$(mktemp "${TMPDIR:-/tmp}/Dockerfile.min.XXXXXX")
 trap 'rm -f "$min"' EXIT
-grep -v '^[[:space:]]*#' Dockerfile > "$min"
+grep -v '^[[:space:]]*#' Dockerfile >"$min"
 
-bytes=$(wc -c < "$min")
+bytes=$(wc -c <"$min")
 if [ "$bytes" -gt 13500 ]; then
     echo "ERROR: Dockerfile without comments is ${bytes} bytes, over the ~13,500 byte limit of container build. Aborting." >&2
     exit 1

@@ -33,10 +33,11 @@ end
 
 -- One channel of an "rgb:" answer (1-4 hex digits) scaled to 0-255.
 local function channel(hex)
-    return math.floor(tonumber(hex, 16) / (16 ^ #hex - 1) * 255 + 0.5)
+    return math.floor(tonumber(hex, 16) --[[@as number]] / (16 ^ #hex - 1) * 255 + 0.5)
 end
 
-local pending = nil -- answers collected so far for the full read in flight
+---@type table<integer|string, string>? answers collected so far for the full read in flight
+local pending = nil
 local pending_since = 0
 
 local function read_all()

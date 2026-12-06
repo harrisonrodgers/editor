@@ -198,7 +198,7 @@ git() {
     else
         local env_name="${PWD:t}"
         micromamba deactivate
-        # micromamba env remove -n "$env_name" # use rm instead to avoid complaint if non-existant
+        # micromamba env remove -n "$env_name" # use rm instead to avoid complaint if non-existent
         rm -rf "${MAMBA_ROOT_PREFIX:?}/envs/${env_name:?}" 2>/dev/null
         micromamba create -n "$env_name" python=3.12 invoke jinja2 pyyaml --yes --quiet
         micromamba activate "$env_name"

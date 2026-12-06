@@ -5,9 +5,7 @@
     "spinnerTipsEnabled": false,
     "spinnerVerbs": {
         "mode": "replace",
-        "verbs": [
-            "Processing"
-        ]
+        "verbs": ["Processing"]
     },
     "awaySummaryEnabled": false,
     "showTurnDuration": false,

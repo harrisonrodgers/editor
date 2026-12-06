@@ -7,7 +7,7 @@ requirements = ["fd"]
 
 [source]
 command = [
-  { name = "Hidden",     run = "fd -t d -H -E .git" },
+  { name = "Hidden", run = "fd -t d -H -E .git" },
   { name = "Not hidden", run = "fd -t d" },
 ]
 
