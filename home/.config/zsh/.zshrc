@@ -221,15 +221,6 @@ git() {
 source <(carapace _carapace zsh)
 
 zstyle ':completion:*:descriptions' format '[%d]'
-# do not sort git checkout or commit
-zstyle ":completion:*:git-checkout:*" sort false
-zstyle ":completion:*:git-commit:*" sort false
-# list local branch names newest-commit first, and keep that order in the completion menu
-zstyle ':completion:*:branchrefs' command "git for-each-ref --sort=-committerdate --format='%(refname)' refs/heads"
-zstyle ':completion:*:git-switch:*' sort false
-# git checkout lists heads via the 'headrefs' tag (shared by local and remote heads), so append a sort instead of replacing it
-_git_refs_newest_first() { "$@" --sort=-committerdate }
-zstyle ':completion:*:headrefs' command -_git_refs_newest_first
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
 
 ## Television: ctrl-t picks with tv, its channel chosen from the command line (`cd` dirs, `git switch` branches, `nvim`
