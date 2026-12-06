@@ -53,7 +53,7 @@
 [delta]
     navigate = true  # use n/N to jump between files in the pager
     line-numbers = true
-    light = true
+    syntax-theme = ansi  # the terminal's own colors; light/dark is detected from the terminal
 
 # --- Diff and merge ---
 [diff]
