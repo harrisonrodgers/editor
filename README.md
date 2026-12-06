@@ -78,7 +78,7 @@ Set in the `Dockerfile`:
 | `UV_NO_CACHE`, `UV_COMPILE_BYTECODE`, `UV_NO_DEV`          | `1`: no cache, compile on install, skip dev deps                 |
 
 From `env` at run time: `CLAUDE_CODE_OAUTH_TOKEN`. From `~/.config/zsh/.zshrc` (Claude Code's shell gets these too):
-`EDITOR`/`VISUAL` (`nvim`), the `XDG_*` dirs, with caches, histories and configs moved into them instead of `~` or the
+`EDITOR`/`VISUAL` (`nvim`), `DO_NOT_TRACK=1` (telemetry opt-out), the `XDG_*` dirs, with caches, histories and configs moved into them instead of `~` or the
 project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible `ANSIBLE_HOME`, wget `WGETRC`, atuin `ATUIN_CONFIG_DIR`,
 readline `INPUTRC`), plus the `less`, `starship`, `carapace`, `atuin` and `direnv` setup. direnv trusts
 every `.envrc` under `/sandbox/${USER}/repos` (`~/.config/direnv/config.toml`); elsewhere it asks for `direnv allow`.

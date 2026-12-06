@@ -11,6 +11,9 @@ export TERMINFO_DIRS="/usr/share/terminfo:"
 export EDITOR='nvim'
 export VISUAL='nvim'
 
+# Opt out of telemetry in tools that honour the convention (https://consoledonottrack.com)
+export DO_NOT_TRACK=1
+
 # Set XDG Base Directory Specification
 export XDG_CONFIG_HOME="${HOME}/.config"
 export XDG_CACHE_HOME="${HOME}/.cache"
