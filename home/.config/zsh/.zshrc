@@ -31,6 +31,7 @@ export PYTHON_HISTORY="${XDG_STATE_HOME}/python/history"
 export SQLITE_HISTORY="${XDG_STATE_HOME}/sqlite/history"
 export RUMDL_CACHE_DIR="${XDG_CACHE_HOME}/rumdl" # else `rumdl fmt` (nvim's format on save) writes .rumdl_cache/ into the project
 export ANSIBLE_HOME="${XDG_DATA_HOME}/ansible"   # else ansible-lint creates ~/.ansible
+export ATUIN_CONFIG_DIR="${XDG_CONFIG_HOME}/atuin" # else atuin uses ~/.atuin (its config sets data_dir to ~/.local/share)
 export WGETRC="${XDG_CONFIG_HOME}/wget/wgetrc"    # moves wget's HSTS cache (~/.wget-hsts) to ~/.local/state
 
 # Create the base dirs, plus the parent dirs of the history files above (less/python/sqlite will not create them)
@@ -308,6 +309,11 @@ zstyle ':fzf-tab:*' use-fzf-default-opts yes
 zstyle ':fzf-tab:*' fzf-flags -i --no-highlight-line
 # give a preview of directory by eza when completing cd
 zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
+
+## Atuin: ctrl-r history search (after the fzf key bindings, so it takes over their ctrl-r)
+# --disable-up-arrow: the up arrow keeps stepping through history as usual
+# --disable-ai: don't bind `?` at the start of the line to Atuin AI
+source <(atuin init zsh --disable-up-arrow --disable-ai)
 
 ## Micromamba
 # The hook output is static text, but generating it runs the binary (~15 ms), so cache it and source the file (~1 ms).

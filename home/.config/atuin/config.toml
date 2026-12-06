@@ -1,0 +1,20 @@
+# Atuin: shell history in SQLite, searched with ctrl-r (bound in ~/.config/zsh/.zshrc)
+# The history database stays in the container, like the zsh history file: no sync.
+# Atuin defaults to ~/.atuin for both config and data; ATUIN_CONFIG_DIR (set in .zshrc) points it here for the config.
+data_dir = "~/.local/share/atuin"
+auto_sync = false
+update_check = false
+# Search bar at the top, newest match under it (like fzf's --layout=reverse)
+invert = true
+# No alt-1..9 shortcut numbers beside the rows
+show_numeric_shortcuts = false
+# Start in SESSION+ (this shell, plus all history from before it started); ctrl-r cycles the others
+filter_mode = "session-preload"
+
+[threads]
+# Don't capture coding-agent conversations (`atuin threads`)
+capture = false
+
+[search]
+# The filter modes ctrl-r cycles through: the defaults without "host" (no sync, so it's the same as global)
+filters = ["global", "session", "workspace", "directory", "session-preload"]

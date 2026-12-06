@@ -382,6 +382,7 @@ except the last table (apt). "impl" is the language each is written in.
 | `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)               | C    |
 | `zsh-fzf-tab`             | tab completion through fzf (`completion_ui=fzf-tab`) | zsh  |
 | `carapace`                | tab completion: completers for git, docker, ...      | go   |
+| `atuin`                   | Ctrl+R history search (config: `~/.config/atuin`)    | rust |
 | `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
 | `starship`                | prompt                                               | rust |
 | `tmux`                    | terminal multiplexer, the session the scripts attach | C    |
@@ -423,7 +424,7 @@ except the last table (apt). "impl" is the language each is written in.
 
 | tool          | for                                                  | impl |
 | ------------- | ---------------------------------------------------- | ---- |
-| `fzf`         | fuzzy finder: Ctrl+T files, Ctrl+R history, Alt+C cd | go   |
+| `fzf`         | fuzzy finder: Ctrl+T files, Alt+C cd, `**<Tab>`      | go   |
 | `direnv`      | per-directory env vars (`.envrc`)                    | go   |
 | `renameutils` | bulk rename in your editor (`qmv`, `imv`)            | C    |
 

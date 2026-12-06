@@ -88,6 +88,7 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#zsh \
     nixpkgs#zsh-fzf-tab \
     nixpkgs#carapace \
+    nixpkgs#atuin \
     nixpkgs#zsh-syntax-highlighting \
     nixpkgs#starship \
     # nixpkgs#zsh-powerlevel10k # consider, faster, though zsh only
@@ -302,6 +303,10 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
 COPY --chown=${UID}:${GID} ["home", "${HOME}/"]
 COPY --chown=${UID}:${GID} ["sandbox/conda", "/sandbox/${USER}/conda"]
 RUN mkdir -p "/sandbox/${USER}/repos"
+
+## ATUIN (ctrl-r history search): import the shipped zsh history into atuin's database (~/.local/share/atuin)
+# The build doesn't read .zshrc, so pass the config dir (else ~/.atuin) and the history file (else ~/.zsh_history).
+RUN ATUIN_CONFIG_DIR="${HOME}/.config/atuin" HISTFILE="${HOME}/.local/state/zsh/history" atuin import zsh
 
 ## GNUPG (XDG_DATA_HOME instead of ~/.gnupg)
 ENV GNUPGHOME="${HOME}/.local/share/gnupg"
