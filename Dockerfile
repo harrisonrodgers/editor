@@ -323,9 +323,6 @@ RUN echo "${HOME}/.local/state/nix/profile/bin/zsh" | sudo tee -a /etc/shells >/
     "AuthorizedKeysFile /etc/ssh/authorized_keys/%u" \
     | sudo tee /etc/ssh/sshd_config.d/editor.conf >/dev/null
 
-## BAT THEME (register the custom selenized-light theme from home/.config/bat/themes)
-RUN bat cache --build
-
 ## NVIM SETUP
 # Plugins are managed by neovim's built-in vim.pack (see home/.config/nvim/lua/config/plugins.lua). The first headless
 # start installs the latest upstream version of each (no lockfile is shipped); the second fails the build if the config errors.

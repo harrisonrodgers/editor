@@ -1,4 +1,5 @@
 --plain
 --tabs=4
 --italic-text=always
---theme='selenized-light'
+# The terminal's own 16 colors, so it follows the terminal theme
+--theme=ansi
