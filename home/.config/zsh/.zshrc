@@ -90,7 +90,7 @@ eval "$(starship init zsh)"
 
 # Completion
 autoload -Uz compinit                              # load then initialize completion system
-zstyle ':completion:*' menu select                 # autocompletion with an arrow-key driven interface
+zstyle ':completion:*' menu yes select             # the first tab opens the arrow-key menu (long lists scroll in it, no "see all?" question)
 zstyle ':completion::complete:*' gain-privileges 1 # autocompletion of privileged environments in privileged commands
 zstyle ':completion:*' cache-path "${XDG_CACHE_HOME}/zsh/zcompcache" # set cache file location
 setopt COMPLETE_ALIASES                            # autocompletion of command line switches for aliases
