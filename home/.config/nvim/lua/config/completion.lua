@@ -33,8 +33,11 @@ local function truncate(text, max_width)
 end
 
 -- The docs popup next to the completion menu is a float that nvim creates itself, and 'pumborder' doesn't reach it, so
--- give it the same border as the menu. TODO: replace with 'completepopup' (border:...) once nvim has it (PR #40943,
--- issue #38248).
+-- give it the same border as the menu.
+-- AGENTS / TODO: when working on this file or updating nvim, check whether https://github.com/neovim/neovim/pull/40943
+-- (feat(options): support 'completepopup', fixes issue #38248) has been merged and is in the installed nvim
+-- (`:help 'completepopup'`). If so, delete this whole block (these comments through the nvim_set_decoration_provider
+-- call below) and set `vim.o.completepopup = "border:rounded"` (or match 'pumborder') instead.
 -- The popup is drawn either right away (the item already has docs) or later, when the LSP server's resolve reply comes
 -- in, long after CompleteChanged. So instead of reacting to an event, watch for floats being drawn while the menu is
 -- open (the workaround from #38248), and border the one complete_info() names as the docs popup.
