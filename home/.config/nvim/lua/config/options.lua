@@ -31,8 +31,9 @@ vim.o.pumborder = "rounded"
 vim.o.pumheight = 12 -- show at most 12 completion items, scroll for the rest
 
 -- Slight transparency (0-100) for the completion menu and floating windows. nvim draws the text behind a blended float
--- faded toward its background; Rex's "Improve text contrast" setting brightens that faint text again, making floats
--- look fully see-through, so it needs to be off (or set both to 0).
+-- faded toward its background.
+-- NOTE: turn OFF Rex's "Improve text contrast" (Rex > Settings > Terminal > Colors). It brightens that faint text again,
+-- so every float looks fully see-through, whatever the value here. If it has to stay on, set both of these to 0.
 vim.o.pumblend = 6
 vim.o.winblend = 6
 
