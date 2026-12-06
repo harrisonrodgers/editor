@@ -1,0 +1,15 @@
+# Only what differs from tv's defaults: tv fills in the rest itself (its full default config, with comments:
+# https://github.com/alexpasmantier/television/blob/main/.config/config.toml).
+
+[ui]
+# "default": the only built-in theme that uses ANSI color names (the terminal's palette) instead of fixed hex colors.
+# Set explicitly because upstream's default theme changes to "television" (hex) after 0.15.9.
+#
+# TODO(agents): when tv is updated (`tv --version`; 0.15.9 is the latest release as of 2026-12), check whether the
+# release has "none" theme colors (the terminal's own default fg/bg, alexpasmantier/television commit e73bb443, on main
+# since 2026-08). If it does, suggest an ANSI-only custom theme (themes/<name>.toml) using "none" for plain text, the
+# background and selection_bg (so the selected row is marked by color, not a bar), and only ANSI 1-6 elsewhere where
+# possible: "default" puts status text in `white` (slot 7), which many light palettes leave light, and draws the
+# selected row on bright-black. Note: an unknown color name makes tv silently fall back to its default theme, so check
+# the result in tv.
+theme = "default"
