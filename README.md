@@ -382,6 +382,7 @@ except the last table (apt). "impl" is the language each is written in.
 | `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)               | C    |
 | `carapace`                | tab completion: completers for git, docker, ...      | go   |
 | `atuin`                   | Ctrl+R history search (config: `~/.config/atuin`)    | rust |
+| `television`              | Ctrl+T picker by command; `tv git-repos`, `,r`       | rust |
 | `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
 | `starship`                | prompt                                               | rust |
 | `tmux`                    | terminal multiplexer, the session the scripts attach | C    |

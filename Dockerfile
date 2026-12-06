@@ -88,6 +88,7 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#zsh \
     nixpkgs#carapace \
     nixpkgs#atuin \
+    nixpkgs#television \
     nixpkgs#zsh-syntax-highlighting \
     nixpkgs#starship \
     # nixpkgs#zsh-powerlevel10k # consider, faster, though zsh only

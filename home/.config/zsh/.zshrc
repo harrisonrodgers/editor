@@ -165,43 +165,14 @@ git() {
     command git "$@"
 }
 
-# Repo: cd to a path or repo name under /sandbox/${USER}/repos. A name that isn't a repo matches any repo path containing
-# it; several matches (or no args: every repo) are picked from a numbered menu. `,r <tab>` completes the names.
+# Repo: pick a git repo (under /sandbox/${USER}/repos or /host) with `tv git-repos`, cd into it and activate its env.
+# The args are the starting query (fuzzy); a query that leaves one repo goes straight there.
 ,r() {
-    local repos="/sandbox/${USER}/repos" repo
-    local -a repo_paths=( $(_comma_r_paths) ) matches
-    if [[ -n $1 && -d "$repos/$1" ]]
-    then
-        repo=$1
-    else
-        matches=( ${(M)repo_paths:#*/$1} )                     # the repo's name
-        (( ${#matches} )) || matches=( ${(M)repo_paths:#*$1*} ) # else any repo path containing it
-        if (( ${#matches} == 0 )); then
-            echo "No such repo: $1" >&2
-            return 1
-        elif (( ${#matches} == 1 )); then
-            repo=$matches[1]
-        else
-            local PROMPT3='repo> '
-            select repo in $matches; do [[ -n $repo ]] && break; done
-            [[ -n $repo ]] || return 1 # ctrl-d
-        fi
-    fi
-    cd "$repos/$repo" || return 1
+    local repo
+    repo="$(tv git-repos --inline --select-1 --input "$*")" && [[ -n $repo ]] || return 1
+    cd "$repo" || return 1
     ,ca &>/dev/null || true  # best-effort env activation, silently skipped if unsupported
 }
-
-_comma_r_paths() {
-    local repos="/sandbox/${USER}/repos"
-    local -a repo_dirs=( $repos/(bitbucket|gitlab|github)/*/*(N/) $repos/local/*(N/) )
-    print -l -- ${repo_dirs#$repos/}
-}
-
-_comma_r() {
-    local -a repos=( $(_comma_r_paths) )
-    compadd -U -- ${(M)repos:#*${PREFIX}*}
-}
-compdef _comma_r ,r
 
 # Conda
 ,c() {
@@ -260,6 +231,12 @@ zstyle ':completion:*:git-switch:*' sort false
 _git_refs_newest_first() { "$@" --sort=-committerdate }
 zstyle ':completion:*:headrefs' command -_git_refs_newest_first
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
+
+## Television: ctrl-t picks with tv, its channel chosen from the command line (`cd` dirs, `git switch` branches, `nvim`
+# git repos, else files; see [shell_integration] in `tv`'s config). It also binds ctrl-r, so load it before atuin, which
+# then takes ctrl-r back (tv's config can't unbind a key).
+source <(tv init zsh)
+
 ## Atuin: ctrl-r history search
 # --disable-up-arrow: the up arrow keeps stepping through history as usual
 # --disable-ai: don't bind `?` at the start of the line to Atuin AI

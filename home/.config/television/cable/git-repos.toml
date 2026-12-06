@@ -1,0 +1,20 @@
+# Overrides tv's built-in git-repos channel (`tv git-repos`), which searches ~ (macOS-style) and opens a new shell on
+# enter. Here: the repos under /sandbox/${USER}/repos plus /host, and enter prints the path, e.g. `cd "$(tv git-repos)"`.
+[metadata]
+name = "git-repos"
+description = "Git repositories under /sandbox/${USER}/repos and /host, previewing their git log"
+requirements = ["fd", "git"]
+
+[source]
+command = "fd -g .git -HL -t d -d 6 --prune \"/sandbox/${USER}/repos\" /host --exec dirname '{}'"
+
+[preview]
+command = "git -C '{}' log -n 200 --pretty=medium --all --graph --color"
+
+[keybindings]
+ctrl-e = "actions:edit"
+
+[actions.edit]
+description = "Open the repository in the editor"
+command = "${EDITOR:-nvim} '{}'"
+mode = "execute"

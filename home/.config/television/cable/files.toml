@@ -1,0 +1,34 @@
+# Overrides tv's built-in files channel (also ctrl-t's fallback) to list hidden files first, except git's internals
+# (most of a dotfiles repo is hidden: home/.config/...). ctrl-s switches to the list without hidden files.
+# The rest is the built-in channel, unchanged.
+[metadata]
+name = "files"
+description = "A channel to select files and directories"
+requirements = ["fd", "bat"]
+
+[source]
+command = [
+  { name = "Hidden",     run = "fd -t f -H -E .git" },
+  { name = "Not hidden", run = "fd -t f" },
+]
+
+[preview]
+command = "bat -n --color=always '{}'"
+env = { BAT_THEME = "ansi" }
+
+[keybindings]
+shortcut = "f1"
+f12 = "actions:edit"
+ctrl-up = "actions:goto_parent_dir"
+
+[actions.edit]
+description = "Opens the selected entries with the default editor (falls back to vim)"
+command = "${EDITOR:-vim} {}"
+shell = "bash"
+# use `mode = "fork"` if you want to return to tv afterwards
+mode = "execute"
+
+[actions.goto_parent_dir]
+description = "Re-opens tv in the parent directory"
+command = "tv files .."
+mode = "execute"
