@@ -18,3 +18,7 @@ capture = false
 [search]
 # The filter modes ctrl-r cycles through: the defaults without "host" (no sync, so it's the same as global)
 filters = ["global", "session", "workspace", "directory", "session-preload"]
+
+[logs]
+# Not ~/.atuin/logs (the default, even with data_dir set)
+dir = "~/.local/state/atuin/logs"
