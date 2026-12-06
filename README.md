@@ -79,8 +79,8 @@ Set in the `Dockerfile`:
 
 From `env` at run time: `CLAUDE_CODE_OAUTH_TOKEN`. From `~/.config/zsh/.zshrc` (Claude Code's shell gets these too):
 `EDITOR`/`VISUAL` (`nvim`), the `XDG_*` dirs, with caches, histories and configs moved into them instead of `~` or the
-project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible `ANSIBLE_HOME`, wget `WGETRC`,
-readline `INPUTRC`), plus the `fzf`, `less`, `starship` and `direnv` setup. direnv trusts
+project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible `ANSIBLE_HOME`, wget `WGETRC`, atuin `ATUIN_CONFIG_DIR`,
+readline `INPUTRC`), plus the `less`, `starship`, `carapace`, `atuin` and `direnv` setup. direnv trusts
 every `.envrc` under `/sandbox/${USER}/repos` (`~/.config/direnv/config.toml`); elsewhere it asks for `direnv allow`.
 
 ### Clipboard
@@ -380,7 +380,6 @@ except the last table (apt). "impl" is the language each is written in.
 | tool                      | for                                                  | impl |
 | ------------------------- | ---------------------------------------------------- | ---- |
 | `zsh`                     | shell (config: `~/.config/zsh/.zshrc`)               | C    |
-| `zsh-fzf-tab`             | tab completion through fzf (`completion_ui=fzf-tab`) | zsh  |
 | `carapace`                | tab completion: completers for git, docker, ...      | go   |
 | `atuin`                   | Ctrl+R history search (config: `~/.config/atuin`)    | rust |
 | `zsh-syntax-highlighting` | highlights the command line as you type              | zsh  |
@@ -424,7 +423,6 @@ except the last table (apt). "impl" is the language each is written in.
 
 | tool          | for                                                  | impl |
 | ------------- | ---------------------------------------------------- | ---- |
-| `fzf`         | fuzzy finder: Ctrl+T files, Alt+C cd, `**<Tab>`      | go   |
 | `direnv`      | per-directory env vars (`.envrc`)                    | go   |
 | `renameutils` | bulk rename in your editor (`qmv`, `imv`)            | C    |
 

@@ -86,7 +86,6 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     # shell & terminal
     # shell & prompt
     nixpkgs#zsh \
-    nixpkgs#zsh-fzf-tab \
     nixpkgs#carapace \
     nixpkgs#atuin \
     nixpkgs#zsh-syntax-highlighting \
@@ -125,7 +124,6 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#sd \
     nixpkgs#xh \
     # fuzzy finder
-    nixpkgs#fzf \
     # per-directory env vars (.envrc)
     nixpkgs#direnv \
     # bulk rename files in your editor (qmv, imv)

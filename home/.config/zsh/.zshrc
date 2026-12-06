@@ -165,8 +165,8 @@ git() {
     command git "$@"
 }
 
-# Repo: cd to a path or repo name under /sandbox/${USER}/repos, picking with fzf when there are no args or several
-# matches
+# Repo: cd to a path or repo name under /sandbox/${USER}/repos. A name that isn't a repo matches any repo path containing
+# it; several matches (or no args: every repo) are picked from a numbered menu. `,r <tab>` completes the names.
 ,r() {
     local repos="/sandbox/${USER}/repos" repo
     local -a repo_paths=( $(_comma_r_paths) ) matches
@@ -174,12 +174,18 @@ git() {
     then
         repo=$1
     else
-        matches=( ${(M)repo_paths:#*/$1} )
-        (( ${#matches} )) || matches=( $repo_paths )
-        repo="$(print -l -- $matches | fzf --select-1 --exit-0 --query "$1" --prompt 'repo> ')" || {
-            (( $? == 1 )) && echo "No such repo: $1" >&2
+        matches=( ${(M)repo_paths:#*/$1} )                     # the repo's name
+        (( ${#matches} )) || matches=( ${(M)repo_paths:#*$1*} ) # else any repo path containing it
+        if (( ${#matches} == 0 )); then
+            echo "No such repo: $1" >&2
             return 1
-        }
+        elif (( ${#matches} == 1 )); then
+            repo=$matches[1]
+        else
+            local PROMPT3='repo> '
+            select repo in $matches; do [[ -n $repo ]] && break; done
+            [[ -n $repo ]] || return 1 # ctrl-d
+        fi
     fi
     cd "$repos/$repo" || return 1
     ,ca &>/dev/null || true  # best-effort env activation, silently skipped if unsupported
@@ -239,41 +245,9 @@ compdef _comma_r ,r
 ,claude_sf() { command claude --model sonnet --advisor fable "$@" }
 ,claude_h()  { command claude --model haiku "$@" }
 
-# FZF
-source ~/.config/zsh/fzf/completion.zsh
-source ~/.config/zsh/fzf/key-bindings.zsh
-export FZF_DEFAULT_COMMAND="rg --files --hidden --glob '!.git'" # hidden files, but not git's internals
-# --no-height
-# Colors: the terminal's own (16 ANSI colors, -1 = its default fg/bg), so fzf follows the terminal theme. The selected
-# row is in reverse video across the full width (--highlight-line); matches are bold. The scrollbar is a heavy line in
-# the text color, also beside previews (by default a thin, dim line in the border color, faint in some themes). The
-# gutter (the left column with the pointer and marks) is blank, pointer included (the reversed row marks the current
-# line): its default "▌" in the text color is a solid bar, black in light themes and white in dark ones. fzf requires
-# the column to be 1 wide, so it cannot be removed.
-export FZF_DEFAULT_OPTS="
-  --height=~66%
-  --layout=reverse
-  --highlight-line
-  --scrollbar=┃┃
-  --gutter=' '
-  --pointer=' '
-  --color=16,fg:-1,bg:-1,hl:-1:bold,fg+:-1:reverse,bg+:-1,hl+:-1:bold:reverse,gutter:-1
-  --color=header:4,info:2,prompt:2,pointer:6,marker:6,spinner:6,scrollbar:-1:regular,preview-scrollbar:-1:regular"
-export FZF_ALT_C_OPTS="--preview 'tree -C {} | head -200'"
-export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window down:hidden:wrap --bind '?:toggle-preview'"
-export FZF_CTRL_T_OPTS="--preview '((test -f {} && bat --color always {}) || tree -C {}) 2> /dev/null | head -200'"
-
-## Tab completion UI (load after compinit, before syntax highlighting)
-# carapace: a binary with its own completers (git, docker, kubectl, ...) shown in zsh's own menu (the `menu` zstyle above);
-#           commands it doesn't know keep their zsh completions
-# fzf-tab:  zsh's completers shown in fzf
-completion_ui=carapace
-if [[ $completion_ui == carapace ]]; then
-    source <(carapace _carapace zsh)
-else
-    source "${XDG_STATE_HOME}/nix/profile/share/fzf-tab/fzf-tab.plugin.zsh"
-fi
-unset completion_ui
+## Carapace: tab completion (after compinit). A binary with its own completers (git, docker, kubectl, ...), shown in
+# zsh's own menu (the `menu` zstyle above); commands it doesn't know keep their zsh completions.
+source <(carapace _carapace zsh)
 
 zstyle ':completion:*:descriptions' format '[%d]'
 # do not sort git checkout or commit
@@ -286,31 +260,7 @@ zstyle ':completion:*:git-switch:*' sort false
 _git_refs_newest_first() { "$@" --sort=-committerdate }
 zstyle ':completion:*:headrefs' command -_git_refs_newest_first
 zstyle ':completion:*' list-colors ${(s.:.)LS_COLORS}
-# fzf-tab colors: the terminal's own ANSI colors (fzf-tab's defaults are bright colors meant for dark terminals).
-# Plain candidates get the terminal's default fg. Group headers/candidates are colored by group number (1st group gets
-# the 1st color, ...) and fzf-tab does not wrap around: groups past the end of the list get no color. So groups 1-6 are
-# the 6 ANSI hues (blue first) and groups 7-12 their bright variants (ANSI 9-14, often near-copies of 1-6).
-# Every escape starts with 0; (reset) because fzf carries ANSI state over from the previous line, so an unreset bold or
-# color would leak into the following lines.
-zstyle ':fzf-tab:*' default-color $'\033[0;39m'
-() {
-  local -a sgr=(34 32 33 35 31 36 94 92 93 95 91 96) # blue green yellow magenta red cyan, then the bright ones
-  local -a colors
-  local c
-  for c in $sgr; do colors+=($'\033[0;'$c'm'); done
-  zstyle ':fzf-tab:*' group-colors "${colors[@]}"
-}
-# fzf-tab clears FZF_DEFAULT_OPTS by default, which drops the --color settings above (the selected row and gutter then
-# fall back to fzf's own, dark-looking colors); its own --height/--layout flags still win over ours
-zstyle ':fzf-tab:*' use-fzf-default-opts yes
-# NO_CASE_GLOB lets completion insert a capital from a match (`pre` -> `preD` with PRED-* and prediction_* dirs);
-# fzf's smart case would then match case-sensitively and show nothing, so ignore case like the completion does.
-# --no-highlight-line: the selected candidate is reversed only under its text, not across the rest of the row.
-zstyle ':fzf-tab:*' fzf-flags -i --no-highlight-line
-# give a preview of directory by eza when completing cd
-zstyle ':fzf-tab:complete:cd:*' fzf-preview 'eza -1 --color=always $realpath'
-
-## Atuin: ctrl-r history search (after the fzf key bindings, so it takes over their ctrl-r)
+## Atuin: ctrl-r history search
 # --disable-up-arrow: the up arrow keeps stepping through history as usual
 # --disable-ai: don't bind `?` at the start of the line to Atuin AI
 source <(atuin init zsh --disable-up-arrow --disable-ai)

@@ -4,7 +4,7 @@
 data_dir = "~/.local/share/atuin"
 auto_sync = false
 update_check = false
-# Search bar at the top, newest match under it (like fzf's --layout=reverse)
+# Search bar at the top, newest match under it
 invert = true
 # No alt-1..9 shortcut numbers beside the rows
 show_numeric_shortcuts = false
