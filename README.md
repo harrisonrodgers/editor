@@ -242,7 +242,7 @@ Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No
 | `telescope.nvim` (+ `plenary.nvim`) | pickers: files, grep, LSP, diagnostics      |
 | `gitsigns.nvim`                     | git gutter, blame                           |
 | `hlchunk.nvim`                      | line number highlight for the current chunk |
-| `nvim-rooter.lua`                   | cwd to project root                         |
+| `mini.misc`                         | cwd to project root (`setup_auto_root`)     |
 
 ### Treesitter
 

@@ -49,8 +49,8 @@ vim.pack.add({
     "https://github.com/mfussenegger/nvim-lint",
     "https://github.com/stevearc/conform.nvim",
 
-    -- Misc
-    "https://github.com/notjedi/nvim-rooter.lua",
+    -- Misc: setup_auto_root, cwd to the project root (rooter.lua)
+    "https://github.com/nvim-mini/mini.misc",
 }, {
     -- Don't prompt for the initial install when there is no UI (e.g. the headless Docker build).
     confirm = #vim.api.nvim_list_uis() > 0,

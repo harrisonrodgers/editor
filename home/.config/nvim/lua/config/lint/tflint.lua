@@ -1,5 +1,5 @@
 -- nvim-lint's tflint runs `tflint --recursive` in nvim's working directory, but matches the results against the file's
--- path relative to the working directory at the time it parses them. nvim-rooter changes the working directory in
+-- path relative to the working directory at the time it parses them. the auto root (rooter.lua) changes the working directory in
 -- between (on opening a file below the project root), and then nothing matches: no diagnostics. Its line and column
 -- numbers are also off by one. So define it again: lint the file's own directory (a terraform module is a directory),
 -- keep only this file's issues, and report the rule name as the code.
