@@ -25,7 +25,6 @@ require("hlchunk").setup({
         -- python docstring) get indent 0 from nvim-treesitter's indent rules, so no guides were drawn there.
         use_treesitter = false,
         chars = { "¦" },
-        -- TODO: try the default and see if that looks good (it's "whitespace" from theme)
         style = function()
             return { { fg = palette.colors.fg, bg = nil } }
         end,
@@ -56,5 +55,3 @@ require("hlchunk").setup({
         end,
     },
 })
-
--- TODO: configure to preference, https://github.com/shellRaining/hlchunk.nvim

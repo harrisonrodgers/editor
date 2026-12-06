@@ -7,25 +7,14 @@ vim.pack.add({
     -- Theme: builds the colorscheme from a palette (lua/config/palette.lua, colors/terminal.lua)
     "https://github.com/nvim-mini/mini.base16",
 
-    -- Misc
-    --"https://github.com/unblevable/quick-scope",
-
     -- Indent indicator
     "https://github.com/shellRaining/hlchunk.nvim",
-
-    -- Light bulb for lsp code actions
-    -- "https://github.com/kosayoda/nvim-lightbulb",
-    -- -- Put lightbulb in gutter when a lsp code action is available
-    -- vim.cmd([[autocmd CursorHold,CursorHoldI * lua require"nvim-lightbulb";.update_lightbulb()]])
 
     -- Tree-sitter: NOT managed here. Installed via nix in the Dockerfile (neovim wrapped with
     -- vimPlugins.nvim-treesitter.withAllGrammars) to get prebuilt parsers instead of compiling them all.
 
-    -- Used for highlight definitions & highlight scope
-    -- "https://github.com/nvim-treesitter/nvim-treesitter-refactor",
-    -- should now be replaced by vim.lsp.buf.document_highlight() (or a plugin like RRethy/vim-illuminate) TODO: confirm
-
-    -- Dependencies (Git Gutter, Telescope; telescope's popups come from plenary, the standalone popup.nvim isn't needed)
+    -- Dependency of telescope (only telescope uses it; its popups come from plenary, the standalone popup.nvim isn't
+    -- needed)
     "https://github.com/nvim-lua/plenary.nvim",
 
     -- Telescope
