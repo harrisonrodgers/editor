@@ -17,8 +17,7 @@
         "sessionUrl": false
     },
     "env": {
-        "DISABLE_ERROR_REPORTING": "1",
-        "DISABLE_TELEMETRY": "1"
+        "DISABLE_ERROR_REPORTING": "1"
     },
     "sandbox": {
         "filesystem": {
@@ -35,5 +34,10 @@
                 "~/.cache"
             ]
         }
+    },
+    "statusLine": {
+        "type": "command",
+        "command": "~/.config/claude/statusline.sh",
+        "refreshInterval": 30
     }
 }

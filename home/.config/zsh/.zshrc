@@ -13,6 +13,7 @@ export VISUAL='nvim'
 
 # Opt out of telemetry in tools that honour the convention (https://consoledonottrack.com)
 export DO_NOT_TRACK=1
+export DISABLE_TELEMETRY=1
 
 # Set XDG Base Directory Specification
 export XDG_CONFIG_HOME="${HOME}/.config"
@@ -209,15 +210,17 @@ git() {
 }
 
 # Claude
-,claude_f()  { command claude --model fable "$@" }
-,claude_ff() { command claude --model fable --advisor fable "$@" }
-,claude_o()  { command claude --model opus "$@" }
-,claude_oo() { command claude --model opus --advisor opus "$@" }
-,claude_of() { command claude --model opus --advisor fable "$@" }
-,claude_s()  { command claude --model sonnet "$@" }
-,claude_so() { command claude --model sonnet --advisor opus "$@" }
-,claude_sf() { command claude --model sonnet --advisor fable "$@" }
-,claude_h()  { command claude --model haiku "$@" }
+# Unset the telemetry opt-outs: /advisor needs the feature flags they turn off. CLAUDE_ADVISOR tells the status line
+# about --advisor, which isn't in its JSON.
+,claude_f()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model fable "$@" }
+,claude_ff() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model fable --advisor fable "$@" }
+,claude_o()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model opus "$@" }
+,claude_oo() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=opus claude --model opus --advisor opus "$@" }
+,claude_of() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model opus --advisor fable "$@" }
+,claude_s()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model sonnet "$@" }
+,claude_so() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=opus claude --model sonnet --advisor opus "$@" }
+,claude_sf() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model sonnet --advisor fable "$@" }
+,claude_h()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model haiku "$@" }
 
 ## Carapace: tab completion (after compinit). A binary with its own completers (git, docker, kubectl, ...), shown in
 # zsh's own menu (the `menu` zstyle above); commands it doesn't know keep their zsh completions.

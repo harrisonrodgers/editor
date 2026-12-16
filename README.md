@@ -78,11 +78,13 @@ Set in the `Dockerfile`:
 | `UV_NO_CACHE`, `UV_COMPILE_BYTECODE`, `UV_NO_DEV`          | `1`: no cache, compile on install, skip dev deps                 |
 
 From `env` at run time: `CLAUDE_CODE_OAUTH_TOKEN`. From `~/.config/zsh/.zshrc` (Claude Code's shell gets these too):
-`EDITOR`/`VISUAL` (`nvim`), `DO_NOT_TRACK=1` (telemetry opt-out), the `XDG_*` dirs, with caches, histories and configs
-moved into them instead of `~` or the project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible
-`ANSIBLE_HOME`, wget `WGETRC`, atuin `ATUIN_CONFIG_DIR`, readline `INPUTRC`), plus the `less`, `starship`, `carapace`,
-`atuin` and `direnv` setup. direnv trusts every `.envrc` under `/sandbox/${USER}/repos`
-(`~/.config/direnv/config.toml`); elsewhere it asks for `direnv allow`.
+`EDITOR`/`VISUAL` (`nvim`), the `XDG_*` dirs, with caches, histories and configs moved into them instead of `~` or the
+project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible `ANSIBLE_HOME`, wget `WGETRC`, atuin
+`ATUIN_CONFIG_DIR`, readline `INPUTRC`), plus the `less`, `starship`, `carapace`, `atuin` and `direnv` setup.
+`DO_NOT_TRACK=1` and `DISABLE_TELEMETRY=1` opt out of telemetry; the `,claude_*` functions unset both, as `/advisor` needs
+the feature flags they turn off, and set `CLAUDE_ADVISOR` so the status line can show `--advisor`.
+direnv trusts every `.envrc` under `/sandbox/${USER}/repos` (`~/.config/direnv/config.toml`); elsewhere it asks for
+`direnv allow`.
 
 ### Clipboard
 
@@ -149,8 +151,11 @@ server, reachable in these ways (`container logs <host>` shows what started):
 - `settings.json`: the `opus` model, `auto` theme (follows the terminal's light/dark mode via OSC 11 and mode 2031
   reports), the fullscreen TUI, a quiet spinner (no tips, just "Processing"), no away summary or turn duration, no
   automatic model switch when safeguards flag a message, Ctrl+G's external editor starts with the last response, no
-  attribution or session link in commits and PRs, no error reporting or telemetry, and the sandboxed shell may also read
-  and write `/sandbox/${USER}/{conda,uv,repos}` and `~/.cache`.
+  attribution or session link in commits and PRs, no error reporting (telemetry: see the zshrc above), the
+  sandboxed shell may also read and write `/sandbox/${USER}/{conda,uv,repos}` and `~/.cache`, and the status line below.
+- `statusline.sh`: the status line, `Model effort (advisor) | ctx % used/window (cache expires: Nm) |
+  5h % (resets: Xh Ym) | 7d % (resets: Xd Yh)`, with each % (and the context tokens) colored green, blue, yellow,
+  orange, red in 20% steps, rerun every 30s so the countdowns tick.
 - `CLAUDE.md`: which CLI tools are installed, that `python3` isn't on PATH (use the active micromamba env's `python`,
   else `uv run python`), and that git merges go through mergiraf.
 
