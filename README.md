@@ -81,8 +81,8 @@ From `env` at run time: `CLAUDE_CODE_OAUTH_TOKEN`. From `~/.config/zsh/.zshrc` (
 `EDITOR`/`VISUAL` (`nvim`), the `XDG_*` dirs, with caches, histories and configs moved into them instead of `~` or the
 project (python, ruff, mypy, less, sqlite, zsh, rumdl `RUMDL_CACHE_DIR`, ansible `ANSIBLE_HOME`, wget `WGETRC`, atuin
 `ATUIN_CONFIG_DIR`, readline `INPUTRC`), plus the `less`, `starship`, `carapace`, `atuin` and `direnv` setup.
-`DO_NOT_TRACK=1` and `DISABLE_TELEMETRY=1` opt out of telemetry; the `,claude_*` functions unset both, as `/advisor` needs
-the feature flags they turn off, and set `CLAUDE_ADVISOR` so the status line can show `--advisor`.
+`DO_NOT_TRACK=1` and `DISABLE_TELEMETRY=1` opt out of telemetry; a `claude` alias unsets both, as `/advisor` needs
+the feature flags they turn off.
 direnv trusts every `.envrc` under `/sandbox/${USER}/repos` (`~/.config/direnv/config.toml`); elsewhere it asks for
 `direnv allow`.
 

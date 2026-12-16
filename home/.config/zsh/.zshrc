@@ -210,17 +210,17 @@ git() {
 }
 
 # Claude
-# Unset the telemetry opt-outs: /advisor needs the feature flags they turn off. CLAUDE_ADVISOR tells the status line
-# about --advisor, which isn't in its JSON.
-,claude_f()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model fable "$@" }
-,claude_ff() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model fable --advisor fable "$@" }
-,claude_o()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model opus "$@" }
-,claude_oo() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=opus claude --model opus --advisor opus "$@" }
-,claude_of() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model opus --advisor fable "$@" }
-,claude_s()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model sonnet "$@" }
-,claude_so() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=opus claude --model sonnet --advisor opus "$@" }
-,claude_sf() { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY CLAUDE_ADVISOR=fable claude --model sonnet --advisor fable "$@" }
-,claude_h()  { env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude --model haiku "$@" }
+# Unset the telemetry opt-outs: /advisor needs the feature flags they turn off. Defined first, so the functions use it.
+alias claude='env -u DO_NOT_TRACK -u DISABLE_TELEMETRY claude'
+,claude_f()  { claude --model fable "$@" }
+,claude_ff() { claude --model fable --advisor fable "$@" }
+,claude_o()  { claude --model opus "$@" }
+,claude_oo() { claude --model opus --advisor opus "$@" }
+,claude_of() { claude --model opus --advisor fable "$@" }
+,claude_s()  { claude --model sonnet "$@" }
+,claude_so() { claude --model sonnet --advisor opus "$@" }
+,claude_sf() { claude --model sonnet --advisor fable "$@" }
+,claude_h()  { claude --model haiku "$@" }
 
 ## Carapace: tab completion (after compinit). A binary with its own completers (git, docker, kubectl, ...), shown in
 # zsh's own menu (the `menu` zstyle above); commands it doesn't know keep their zsh completions.
