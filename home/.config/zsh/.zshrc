@@ -11,7 +11,7 @@ export TERMINFO_DIRS="/usr/share/terminfo:"
 export EDITOR='nvim'
 export VISUAL='nvim'
 
-# Opt out of telemetry in tools that honour the convention (https://consoledonottrack.com)
+# Opt out of telemetry in tools that honour the convention
 export DO_NOT_TRACK=1
 export DISABLE_TELEMETRY=1
 
