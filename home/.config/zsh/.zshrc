@@ -169,11 +169,15 @@ git() {
     command git "$@"
 }
 
-# Repo: pick a git repo (under /sandbox/${USER}/repos or /host) with `tv git-repos`, cd into it and activate its env.
-# The args are the starting query (fuzzy); a query that leaves one repo goes straight there.
+# Repo: pick a git repo under /sandbox/*/repos with `tv git-repos`, cd into it and activate its env. Unlike the channel
+# itself (also used by ctrl-t), this leaves out /host. The args are the starting query (fuzzy); a query that leaves one
+# repo goes straight there.
 ,r() {
-    local repo
-    repo="$(tv git-repos --inline --select-1 --input "$*")" && [[ -n $repo ]] || return 1
+    local repo roots=(/sandbox/*/repos(N/))
+    (( $#roots )) || { print -u2 ",r: no /sandbox/*/repos directory"; return 1 }
+    repo="$(tv git-repos --inline --select-1 --input "$*" \
+        --source-command "fd -g .git -HL -t d -d 6 --prune ${(j: :)${(q-)roots}} --exec dirname '{}'")" &&
+        [[ -n $repo ]] || return 1
     cd "$repo" || return 1
     ,ca &>/dev/null || true  # best-effort env activation, silently skipped if unsupported
 }
