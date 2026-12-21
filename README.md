@@ -151,6 +151,18 @@ server, reachable in these ways (`container logs <host>` shows what started):
 
   A stolen key can then only add ephemeral `tag:no-egress` devices that can't reach any of yours.
 
+Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex.plugin`. Each plugin lives in
+`plugins/<name>/` beside it, loaded as a Lua module by dotted path (`module = "plugins.hello.hello"` is
+`plugins/hello/hello.lua`). Each is a block with a terminal UI; open one with `rex block new <flavor>`:
+
+| plugin   | flavor                                | shows                                                               |
+| -------- | ------------------------------------- | ------------------------------------------------------------------- |
+| `hello`  | `com.harrisonrodgers.hello.hello`     | "hello world"                                                       |
+| `agents` | `com.harrisonrodgers.agents.overview` | the session's coding agents and their status; enter focuses one    |
+| `clock`  | `com.harrisonrodgers.clock.world`     | this month's calendar and the time in six zones (Sydney first)      |
+
+After editing a plugin, restart it with `rex api call server.plugin_restart '{"name":"<plugin>"}'`.
+
 ### Claude Code
 
 `claude` is installed at container start. Its config dir is `~/.config/claude` (`CLAUDE_CONFIG_DIR`), from
