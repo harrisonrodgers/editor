@@ -144,6 +144,11 @@ server, reachable in these ways (`container logs <host>` shows what started):
      once offline), **pre-approved**, **tagged `tag:no-egress`** (the tag must be in `tagOwners` first), and
      short-lived.
 
+  On `container stop` / `docker stop`, the container signs the node out (`rex server tailscale logout`), which deletes
+  the ephemeral device at once. So the next start gets the same name again, not `<name>-1`. If the container dies
+  without a clean stop (e.g. the machine crashes), the old device lingers until Tailscale removes it. Until then a
+  restart gets `<name>-1`: delete the old device in the admin console and restart.
+
   A stolen key can then only add ephemeral `tag:no-egress` devices that can't reach any of yours.
 
 ### Claude Code

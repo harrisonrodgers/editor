@@ -60,7 +60,11 @@ container run \
         # Install each time spawning a new container to get the latest possible version
         nix profile add nixpkgs#claude-code --refresh --impure || echo "claude-code install failed" >&2
 
-        exec sleep infinity
+        # On stop, sign the Tailscale node out: the ephemeral device is deleted at once, so the next start gets the
+        # same name (not <name>-1). Waiting in the background lets bash run the trap; `exec sleep` would never run it.
+        trap '\''rex server tailscale logout --autostart=false --timeout 4s >/dev/null 2>&1; exit 0'\'' TERM INT
+        sleep infinity &
+        wait
     ' >/dev/null || exit 1
 
 attach
