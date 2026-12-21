@@ -115,6 +115,9 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#gnutar \
     nixpkgs#zip \
     nixpkgs#unzip \
+    nixpkgs#bzip2 \
+    nixpkgs#zstd \
+    nixpkgs#gnupatch \
     # modern replacements: grep, find, cat, ls, sed (find & replace), curl (HTTP client)
     nixpkgs#ripgrep \
     # nixpkgs#ripgrep-all \

@@ -402,15 +402,16 @@ except the last table (apt). "impl" is the language each is written in.
 
 ### Core CLI
 
-| tool                    | for                                              | impl |
-| ----------------------- | ------------------------------------------------ | ---- |
-| `git`                   | version control (merges use mergiraf, see below) | C    |
-| `less`                  | pager (with `bat` highlighting via `LESSOPEN`)   | C    |
-| `gawk`                  | awk                                              | C    |
-| `wget`, `curl`          | downloads, HTTP                                  | C    |
-| `tree`                  | directory tree                                   | C    |
-| `gnutar`, `zip`/`unzip` | archives                                         | C    |
-| `file`                  | identify a file's type                           | C    |
+| tool                                     | for                                              | impl |
+| ---------------------------------------- | ------------------------------------------------ | ---- |
+| `git`                                    | version control (merges use mergiraf, see below) | C    |
+| `less`                                   | pager (with `bat` highlighting via `LESSOPEN`)   | C    |
+| `gawk`                                   | awk                                              | C    |
+| `wget`, `curl`                           | downloads, HTTP                                  | C    |
+| `tree`                                   | directory tree                                   | C    |
+| `gnutar`, `zip`/`unzip`, `bzip2`, `zstd` | archives                                         | C    |
+| `gnupatch` (`patch`)                     | apply diffs                                      | C    |
+| `file`                                   | identify a file's type                           | C    |
 
 ### Modern Replacements
 
