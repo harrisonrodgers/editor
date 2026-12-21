@@ -127,20 +127,24 @@ server, reachable in these ways (`container logs <host>` shows what started):
 
 - **tailscale**: the container joins the tailnet as its own device (needs MagicDNS and HTTPS certificates), named
   `<host>-editor-rex` (it doesn't have to match the container's hostname, and this way it doesn't clash with this
-  machine on the tailnet) and tagged `tag:untrusted`. The key is in the container's environment, where any process in
+  machine on the tailnet) and tagged `tag:no-egress`. The key is in the container's environment, where any process in
   it can read it, so **limit what a stolen key can do** in the Tailscale admin console:
-  1. Make the auth key **reusable** (the container enrolls on every start), **ephemeral** (old devices are removed
-     once offline), **pre-approved**, **tagged `tag:untrusted`**, and short-lived.
-
-  2. In the access controls, let `tag:untrusted` be owned by you and reached by your devices, but reach nothing
-     itself. Remove the default allow-all rule, which would let it reach everything:
+  1. In the access controls, let `tag:no-egress` be owned by you, and narrow the default allow-all grant's `src` from
+     `"*"` to your devices (`autogroup:member`). Tagged devices aren't members, so your devices still reach everything,
+     the container included, while `tag:no-egress` can't open a connection to anything:
 
      ```json
-     "tagOwners": { "tag:untrusted": ["autogroup:admin"] },
-     "grants": [{ "src": ["autogroup:member"], "dst": ["tag:untrusted"], "ip": ["*"] }]
+     "tagOwners": { "tag:no-egress": ["autogroup:admin"] },
+     "grants": [{ "src": ["autogroup:member"], "dst": ["*"], "ip": ["*"] }]
      ```
 
-  A stolen key can then only add ephemeral `tag:untrusted` devices that can't reach any of yours.
+     Any other tagged devices that need to open connections need grants of their own.
+
+  2. Make the auth key **reusable** (the container enrolls on every start), **ephemeral** (old devices are removed
+     once offline), **pre-approved**, **tagged `tag:no-egress`** (the tag must be in `tagOwners` first), and
+     short-lived.
+
+  A stolen key can then only add ephemeral `tag:no-egress` devices that can't reach any of yours.
 
 ### Claude Code
 
