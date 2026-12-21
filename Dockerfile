@@ -46,7 +46,9 @@ ENV USER=harrison.rodgers \
     UID=501211 \
     GID=1001
 ENV HOME="/home/${USER}"
-RUN groupadd -g "${GID}" "${GROUP}" \
+# the ubuntu image (23.04+) ships a default `ubuntu` user (uid/gid 1000, /home/ubuntu) that we don't use
+RUN userdel -r ubuntu \
+    && groupadd -g "${GID}" "${GROUP}" \
     && useradd -l -u "${UID}" -g "${GID}" -d "${HOME}" -s /bin/sh --create-home -k /dev/null "${USER}" \
     # password-less sudo inside the container
     && echo "${USER} ALL=(ALL) NOPASSWD: ALL" >> /etc/sudoers
