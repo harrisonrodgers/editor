@@ -43,6 +43,7 @@ container run \
     --name "$NAME" \
     --env-file env \
     --cap-add CAP_SYS_PTRACE \
+    --network default,mtu=1500 \
     -v "${PWD}":/host \
     "${rex_args[@]}" \
     --workdir "/sandbox/${USER}/" \
