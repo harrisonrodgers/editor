@@ -1,13 +1,25 @@
--- Clock: a time zone strip (one row of hours per zone, lined up
--- so each column is the same moment, with the current hour highlighted), last,
--- this and next month's calendars side by side, then the time in each zone.
+-- Clock: two blocks that share a list of time zones.
+--
+-- clock.world: a time zone strip (one row of hours per zone, lined up so each
+-- column is the same moment, with the current hour highlighted), then last,
+-- this and next month's calendars side by side.
 -- The strip runs from midnight to 11pm in the first zone in ZONES.
 --
 --   h/l or left/right  shift the strip an hour earlier/later    r  reset it
+--   H/L                a day earlier/later
 --   n/N                next/previous clock change (daylight saving)
 --
--- The calendar and the "today" highlight follow the first zone in ZONES; the
--- times are listed by UTC offset, west to east.
+-- The calendars follow the first zone in ZONES. When the strip is shifted, they
+-- show the months around the day it was moved to, the "viewed" day.
+--
+-- clock.epoch: a Unix time and what it is in each zone, by UTC offset, west to
+-- east. It counts up with the current time until you type or paste another.
+--
+--   0-9 and -  type over it    backspace, arrows  edit it    r  back to now
+--   y          copy it
+--
+-- The first 10 digits are seconds and any after them are a fraction, however
+-- many there are: 1797943152123 is 1797943152.123.
 
 -- { short name, tz database name, abbreviation to use when tzdata has none }
 local ZONES = {
@@ -25,7 +37,9 @@ local style = {
   title = rex.tui.style { bold = true },
   dim   = rex.tui.style { fg = "#808080" },
   today = rex.tui.style { fg = "#1a1b26", bg = "#e0af68", bold = true },
+  viewed = rex.tui.style { fg = "#1a1b26", bg = "#7aa2f7", bold = true },
   zone  = rex.tui.style { fg = "#7aa2f7" },
+  error = rex.tui.style { fg = "#f7768e" },
 }
 
 -- Hour cells of the strip, shaded by time of day. Each kind has a
@@ -50,6 +64,7 @@ local DAY_END_GLYPH = "▊"
 -- like the end of a day, or, where that shows a date, on the left of the next.
 local CHANGE = "#e5484d"
 local SKIPPED_GLYPH = "▎" -- as wide as the gap DAY_END_GLYPH leaves
+local change_day = rex.tui.style { fg = CHANGE, bold = true } -- in the calendars
 local repeated = rex.tui.style { bg = CHANGE, fg = "#ffffff", bold = true }
 local cell, day_end, skipped_after, skipped_before = {}, {}, {}, {}
 for kind, bg in pairs(CELL_BG) do
@@ -92,7 +107,7 @@ local function zone_at(z, times)
     { stdin = table.concat(lines, "\n") .. "\n", timeout = 5 })
   if not r or r.code ~= 0 then return nil end
   local out = {}
-  for t, sign, hh, mm, abbr in r.stdout:gmatch("(%d+) ([+-])(%d%d)(%d%d) (%S+)") do
+  for t, sign, hh, mm, abbr in r.stdout:gmatch("(-?%d+) ([+-])(%d%d)(%d%d) (%S+)") do
     local secs = tonumber(hh) * 3600 + tonumber(mm) * 60
     if abbr:match("^[+-]") then abbr = z[3] or "" end
     out[#out + 1] = { t = tonumber(t), secs = sign == "-" and -secs or secs, abbr = abbr, text = sign .. hh .. ":" .. mm }
@@ -147,13 +162,24 @@ local function refresh_zones(self)
   end
 end
 
+-- The indexes of ZONES from west to east. Zones with the same offset keep their
+-- order in ZONES, and those with no offset go last.
+local function west_to_east(offsets)
+  local order = {}
+  for i in ipairs(ZONES) do order[i] = i end
+  table.sort(order, function(a, b)
+    local oa, ob = offsets[a] and offsets[a].secs or math.huge, offsets[b] and offsets[b].secs or math.huge
+    if oa ~= ob then return oa < ob end
+    return a < b
+  end)
+  return order
+end
+
 -- Each zone's offset now, with names: its daylight and standard abbreviations
--- (just one if it has no daylight saving). Also returns the zones' order, west
--- to east; zones with the same offset keep their order in ZONES.
+-- (just one if it has no daylight saving). Also returns the zones' order.
 local function offsets_now(zones, now)
-  local offsets, order = {}, {}
+  local offsets = {}
   for i in ipairs(ZONES) do
-    order[i] = i
     if zones[i] then
       local o = period_at(zones[i], now)
       -- The other name is from the period after or before this one.
@@ -167,43 +193,39 @@ local function offsets_now(zones, now)
       offsets[i] = { secs = o.secs, abbr = o.abbr, text = o.text, names = names }
     end
   end
-  table.sort(order, function(a, b)
-    local oa, ob = offsets[a] and offsets[a].secs or math.huge, offsets[b] and offsets[b].secs or math.huge
-    if oa ~= ob then return oa < ob end
-    return a < b
-  end)
-  return offsets, order
+  return offsets, west_to_east(offsets)
 end
 
 local CAL_WIDTH = 20 -- "Mo Tu We Th Fr Sa Su"
 local CAL_GAP = 3
 
--- Draws one month at x, y. today is the day to highlight, or nil.
--- Returns the row after its last week.
-local function draw_calendar(frame, x, y, year, month, today)
-  local t = { year = year, month = month, day = today }
+-- A calendar day's key in the marks passed to draw_calendar.
+local function day_key(year, month, day) return year * 10000 + month * 100 + day end
+
+-- Draws one month at x, y. marks holds styles for special days, by day_key.
+local function draw_calendar(frame, x, y, year, month, marks)
+  local t = { year = year, month = month }
   local title = MONTHS[t.month] .. " " .. t.year
   frame:print(x + math.floor((20 - #title) / 2), y, style.title(title))
   frame:print(x, y + 1, style.dim("Mo Tu We Th Fr Sa Su"))
   local col = weekday(t.year, t.month, 1)
   local row = y + 2
-  local last_row = row
   for d = 1, days_in(t.year, t.month) do
-    last_row = row
     local s = string.format("%2d", d)
     local cx = x + (col - 1) * 3
-    if d == t.day then frame:print(cx, row, style.today(s))
+    local mark = marks[day_key(year, month, d)]
+    if mark then frame:print(cx, row, mark(s))
     elseif col >= 6 then frame:print(cx, row, style.dim(s))
     else frame:print(cx, row, s) end
     col = col + 1
     if col > 7 then col, row = 1, row + 1 end
   end
-  return last_row + 1
 end
 
--- Draws the strip from row y, shifted by a number of hours. Returns the row
--- after it, the time of its first column before shifting, and its columns.
-local function draw_strip(frame, y, zones, offsets, order, now, shift)
+-- Draws the strip from row y, starting at the time view_start, or around now if
+-- that's nil. Returns the row after it, the time it starts at when view_start is
+-- nil, and its number of columns.
+local function draw_strip(frame, y, zones, offsets, order, now, view_start)
   local label_w = 5
   local n = math.min(24, math.floor((frame.width - label_w - 1) / CELL_W))
   local home = offsets[1] -- the first zone in ZONES
@@ -219,7 +241,7 @@ local function draw_strip(frame, y, zones, offsets, order, now, shift)
     start = now - (now % 3600) - math.floor(n / 3) * 3600
   end
   local base = start
-  start = base + shift * 3600
+  start = view_start or base
   local now_col = math.floor((now - start) / 3600) -- 0-based; may be off the strip
   local x0 = 2 + label_w
 
@@ -251,8 +273,10 @@ local function draw_strip(frame, y, zones, offsets, order, now, shift)
       local label_y = first and 1 or 0
       if y + label_y + 1 > frame.height then break end
       frame:print(2, y + label_y, style.zone(ZONES[i][1]))
-      -- Its UTC offset under it: "-06", or "+0530" for a part-hour offset.
-      local short = o.text:gsub(":00$", ""):gsub(":", "")
+      -- Its UTC offset under it: "-06", or "+0530" for a part-hour offset. It's
+      -- the one in effect now or, when shifted, in the middle of the strip.
+      local shown = view_start and period_at(zones[i], start + math.floor(n / 2) * 3600) or o
+      local short = shown.text:gsub(":00$", ""):gsub(":", "")
       frame:print(2, y + label_y + 1, style.dim(short))
       local last_ck, last_h -- of the cell before
       for k = 0, n - 1 do
@@ -297,8 +321,58 @@ local function draw_strip(frame, y, zones, offsets, order, now, shift)
   return y, base, n
 end
 
+-- Lists the time at, a Unix time, in each zone from row y. fraction holds the
+-- digits after the second, if any.
+local function draw_times(frame, y, offsets, order, at, fraction)
+  -- Cut a long one short to leave room for the columns around it.
+  fraction = fraction and fraction ~= "" and "." .. fraction or ""
+  local room = math.max(4, frame.width - 50)
+  if #fraction > room then fraction = fraction:sub(1, room - 1) .. "…" end
+  local name_w = 0
+  for _, z in ipairs(ZONES) do name_w = math.max(name_w, #z[1]) end
+  for _, i in ipairs(order) do
+    if y > frame.height then break end
+    local z, o = ZONES[i], offsets[i]
+    local x = frame:print(2, y, style.zone(string.format("%-" .. name_w .. "s  ", z[1])))
+    if not o then
+      frame:print(x, y, style.dim("(unknown zone " .. z[2] .. ")"))
+    else
+      local lt = os.date("!*t", at + o.secs)
+      x = frame:print(x, y, string.format("%s %04d-%02d-%02d ", DAYS[lt.wday], lt.year, lt.month, lt.day))
+      -- Shaded like the strip's cell for this hour. Single spaces around
+      -- it, so "2026-12-22 23:51:08 AEDT" can be selected and copied.
+      x = frame:print(x, y, cell[hour_kind(lt.hour)](os.date("!%H:%M:%S", at + o.secs) .. fraction)) + 1
+      -- "AEDT/AEST": the one in effect in the normal colour, the other light.
+      local names, names_w = o.names or { o.abbr }, 0
+      for _, n in ipairs(names) do names_w = names_w + #n + 1 end
+      for k, n in ipairs(names) do
+        if k > 1 then x = frame:print(x, y, style.dim("/")) end
+        x = frame:print(x, y, n == o.abbr and n or style.dim(n))
+      end
+      frame:print(x + math.max(1, 10 - names_w + 1), y, style.dim(o.text))
+    end
+    y = y + 1
+  end
+end
+
+-- self.cache.view is nil when the strip is around now. Otherwise it holds two
+-- times: start, of the strip's first column, and day, on the day to show in the
+-- calendars. They're absolute, so the view stays put as time passes.
+
+-- Moves the strip and the viewed day, which starts from noon today.
 local function shift_strip(hours)
-  return function(self) self.cache.shift = (self.cache.shift or 0) + hours end
+  return function(self)
+    local base = self.cache.strip_base
+    if not base then return end -- no strip: the pane is too narrow, or the lookup failed
+    local view = self.cache.view
+    if not view then
+      local now = os.time()
+      local secs = period_at(self.cache.zones[1], now).secs
+      view = { start = base, day = now - (now + secs) % 86400 + 43200 }
+    end
+    view = { start = view.start + hours * 3600, day = view.day + hours * 3600 }
+    self.cache.view = view.start ~= base and view or nil
+  end
 end
 
 -- Centres the strip on the next (1) or previous (-1) clock change in any zone.
@@ -308,9 +382,9 @@ local SAME_CHANGE = 6 * 3600
 local function jump_to_change(direction)
   return function(self)
     local base, n = self.cache.strip_base, self.cache.strip_columns
-    if not base then return end -- no strip: the pane is too narrow, or the lookup failed
-    local half = math.floor(n / 2)
-    local centre = base + ((self.cache.shift or 0) + half) * 3600
+    if not base then return end
+    local half = math.floor(n / 2) * 3600
+    local centre = (self.cache.view and self.cache.view.start or base) + half
     local best
     for _, periods in pairs(self.cache.zones or {}) do
       for k = 2, #periods do
@@ -318,7 +392,7 @@ local function jump_to_change(direction)
         if away > SAME_CHANGE and (not best or away < (best - centre) * direction) then best = periods[k].t end
       end
     end
-    if best then self.cache.shift = math.floor((best - base) / 3600) - half end
+    if best then self.cache.view = { start = best - (best - base) % 3600 - half, day = best } end
   end
 end
 
@@ -331,7 +405,7 @@ end
 rex.block_type {
   name = "com.harrisonrodgers.clock.world",
   title = "World clock",
-  description = "This month's calendar and the time in Sydney, Chicago, UTC, London, Singapore and New York.",
+  description = "Three months' calendars and the hours of the day in Sydney, Chicago, UTC, London, Singapore and New York.",
 
   create = function(self)
     refresh_zones(self)
@@ -342,28 +416,50 @@ rex.block_type {
   keys = {
     h = shift_strip(-1), left = shift_strip(-1),
     l = shift_strip(1), right = shift_strip(1),
+    H = shift_strip(-24), L = shift_strip(24),
     n = jump_to_change(1), N = jump_to_change(-1),
-    r = function(self) self.cache.shift = 0 end,
+    r = function(self) self.cache.view = nil end,
   },
 
   draw = function(self, full_frame)
-    local shift = self.cache.shift or 0
+    local view = self.cache.view
     local frame, footer = full_frame:cut_bottom(1)
-    footer:hints {
-      { key = "h/l", label = "shift hours" },
-      { key = "n/N", label = "clock changes" },
-      { key = "r", label = shift == 0 and "reset" or "reset (" .. shift_text(shift) .. ")" },
-    }
     local now = os.time()
     local zones = self.cache.zones or {}
     local offsets, order = offsets_now(zones, now)
     local home = offsets[1] and os.date("!*t", now + offsets[1].secs) or os.date("!*t", now)
 
-    -- Last month, this month (with today), next month: as many as fit.
+    local y, base, columns = draw_strip(frame, 1, zones, offsets, order, now, view and view.start)
+    self.cache.strip_base, self.cache.strip_columns = base, columns -- for jump_to_change
+    y = y + 1
+    footer:hints {
+      { key = "h/l", label = "hours" },
+      { key = "H/L", label = "days" },
+      { key = "n/N", label = "clock changes" },
+      { key = "r", label = view and base and "reset (" .. shift_text((view.start - base) / 3600) .. ")" or "reset" },
+    }
+
+    -- Days to mark in the calendars, the later ones here winning.
+    local marks = {}
+    for _, periods in pairs(zones) do
+      for k = 2, #periods do
+        local c = os.date("!*t", periods[k].t + periods[k].secs)
+        marks[day_key(c.year, c.month, c.day)] = change_day
+      end
+    end
+    local viewed = home
+    if view and zones[1] then
+      viewed = os.date("!*t", view.day + period_at(zones[1], view.day).secs)
+      local key = day_key(viewed.year, viewed.month, viewed.day)
+      marks[key] = marks[key] and repeated or style.viewed -- a clock change day stays red
+    end
+    marks[day_key(home.year, home.month, home.day)] = style.today
+
+    -- The month before the viewed one, that one, and the one after: as many as fit.
     local months = {
-      { home.year, home.month - 1 },
-      { home.year, home.month, home.day },
-      { home.year, home.month + 1 },
+      { viewed.year, viewed.month - 1 },
+      { viewed.year, viewed.month },
+      { viewed.year, viewed.month + 1 },
     }
     for _, m in ipairs(months) do
       if m[2] < 1 then m[1], m[2] = m[1] - 1, 12 end
@@ -372,39 +468,155 @@ rex.block_type {
     local fits = math.floor((frame.width - 1 + CAL_GAP) / (CAL_WIDTH + CAL_GAP))
     if fits < 3 then table.remove(months, 1) end -- drop last month first
     if fits < 2 then table.remove(months, 2) end -- then next month
-    local y, base, columns = draw_strip(frame, 1, zones, offsets, order, now, shift)
-    self.cache.strip_base, self.cache.strip_columns = base, columns -- for jump_to_change
-    y = y + 1
-    local cal_y = y
     for k, m in ipairs(months) do
-      y = math.max(y, draw_calendar(frame, 2 + (k - 1) * (CAL_WIDTH + CAL_GAP), cal_y, m[1], m[2], m[3]))
+      draw_calendar(frame, 2 + (k - 1) * (CAL_WIDTH + CAL_GAP), y, m[1], m[2], marks)
     end
-    y = y + 1
-    local name_w = 0
-    for _, z in ipairs(ZONES) do name_w = math.max(name_w, #z[1]) end
-    for _, i in ipairs(order) do
-      local z = ZONES[i]
-      if y > frame.height then break end
-      local o = offsets[i]
-      local x = frame:print(2, y, style.zone(string.format("%-" .. name_w .. "s  ", z[1])))
-      if not o then
-        frame:print(x, y, style.dim("(unknown zone " .. z[2] .. ")"))
+  end,
+}
+
+local SECONDS_DIGITS = 10 -- enough for any time from 1653 to 2286
+local FRACTION_NAMES = { [0] = "seconds", [3] = "milliseconds", [6] = "microseconds", [9] = "nanoseconds" }
+
+-- Reads typed text. Returns the time in whole seconds, the digits of its
+-- fraction ("" if none) and a name for its precision, or nil if it has no digits.
+-- The fraction stays text, because a number can't hold this many digits.
+local function parse_epoch(text)
+  local minus, digits = text:match("^(-?)0*(%d+)$")
+  if not digits then return nil end
+  local secs, fraction = tonumber(digits:sub(1, SECONDS_DIGITS)), digits:sub(SECONDS_DIGITS + 1)
+  local name = FRACTION_NAMES[#fraction] or (#fraction == 1 and "1 decimal place" or #fraction .. " decimal places")
+  if minus == "-" then
+    secs = -secs
+    -- Fractions count forward from a second: -1.25 is .75 after -2.
+    local head, last, zeros = fraction:match("^(%d-)([1-9])(0*)$")
+    if last then
+      secs = secs - 1
+      fraction = head:gsub("%d", function(d) return tostring(9 - tonumber(d)) end) .. (10 - tonumber(last)) .. zeros
+    end
+  end
+  return secs, fraction, name
+end
+
+-- Sets the typed text, or nil to go back to the current time. Runs in a key,
+-- paste or create callback, never in draw: it may run date(1).
+local function set_typed(self, text)
+  self.state.typed, self.cache.notice, self.cache.flash = text, nil, nil
+  local at, fraction, precision = parse_epoch(text or "")
+  if not at then
+    self.cache.shown = nil
+    return
+  end
+  -- More digits of the fraction don't change the offsets.
+  local shown = self.cache.shown
+  if shown and shown.at == at then
+    self.cache.shown = { at = at, fraction = fraction, precision = precision, offsets = shown.offsets }
+    return
+  end
+  -- zone_periods doesn't reach every year, so look this time up by itself.
+  local offsets = {}
+  for i, z in ipairs(ZONES) do
+    local o = zone_at(z, { at })
+    if o then offsets[i] = o[1] end
+  end
+  -- Set in one go, because draw can run during the lookups, and only if the text
+  -- hasn't changed meanwhile.
+  if self.state.typed == text then self.cache.shown = { at = at, fraction = fraction, precision = precision, offsets = offsets } end
+end
+
+-- Shows a message beside the box for a moment.
+local function flash(self, text)
+  self.cache.flash = text
+  self:after(2, function()
+    if self.cache.flash == text then self.cache.flash = nil end
+    self:redraw()
+  end)
+end
+
+local function yank(self)
+  local text = self.state.typed or tostring(os.time())
+  if not text:match("%d") then return flash(self, "Nothing to copy") end
+  self:copy(text)
+  flash(self, "Copied " .. (#text > 24 and #text .. " digits" or text))
+end
+
+local function epoch_key(self, ev)
+  local field = self.cache.field
+  local live = not self.state.typed
+  if ev.text and not ev.text:match("^[%d-]$") then return end
+  -- Typing replaces the current time. Any other key edits it.
+  if live then field.text = ev.text and "" or tostring(os.time()) end
+  local before = field.text
+  if not field:key(ev) then return end
+  if not field.text:match("^-?%d*$") then
+    field.text = before
+    if live then return end
+  end
+  if field.text ~= before or live then set_typed(self, field.text) end
+end
+
+rex.block_type {
+  name = "com.harrisonrodgers.clock.epoch",
+  title = "Epoch clock",
+  description = "The Unix time, or one you type or paste, in Sydney, Chicago, UTC, London, Singapore and New York.",
+
+  create = function(self)
+    self.cache.field = rex.tui.field { text = self.state.typed or "" }
+    refresh_zones(self)
+    set_typed(self, self.state.typed)
+    self:every(ZONE_CHECK_SECONDS, function() refresh_zones(self) end)
+    self:every(1, function() self:redraw() end)
+  end,
+
+  keys = { r = function(self) set_typed(self, nil) end, y = yank },
+  key = epoch_key,
+  on = {
+    paste = function(self, ev)
+      -- Replaces what's there. Allows spaces around it, and 1,700,000,000 or 1_700_000_000.
+      local text = (ev.text or ""):gsub("[%s,_]", "")
+      if text:match("^-?%d+$") then
+        self.cache.field.text = text
+        set_typed(self, text)
       else
-        local lt = os.date("!*t", now + o.secs)
-        -- Shaded like the strip's cell for this hour.
-        x = frame:print(x, y, string.format("%s %02d %s ", DAYS[lt.wday], lt.day, MONTHS[lt.month]:sub(1, 3)))
-        x = frame:print(x, y, cell[hour_kind(lt.hour)](os.date("! %H:%M:%S ", now + o.secs)))
-        -- "AEDT/AEST": the one in effect in the normal colour, the other light.
-        x = x + 2
-        local names_w = 0
-        for _, n in ipairs(o.names) do names_w = names_w + #n + 1 end
-        for k, n in ipairs(o.names) do
-          if k > 1 then x = frame:print(x, y, style.dim("/")) end
-          x = frame:print(x, y, n == o.abbr and n or style.dim(n))
-        end
-        frame:print(x + math.max(1, 10 - names_w + 1), y, style.dim(o.text))
+        self.cache.notice = "Can't paste that: not a whole number"
       end
-      y = y + 1
+    end,
+  },
+
+  draw = function(self, full_frame)
+    local frame, footer = full_frame:cut_bottom(1)
+    local typed = self.state.typed
+    footer:hints {
+      { key = "0-9", label = "type or paste a time" },
+      { key = "y", label = "copy" },
+      { key = "r", label = typed and "back to now" or "reset" },
+    }
+
+    local now, shown = os.time(), self.cache.shown
+    -- The box grows with the number, leaving room for the text after it.
+    local label_w, field_w = 8, math.max(22, math.min(#(typed or "") + 2, full_frame.width - 40))
+    frame:print(2, 1, style.title("Epoch"))
+    frame:print(label_w, 1, style.dim("["))
+    frame:print(label_w + field_w + 1, 1, style.dim("]"))
+    if typed then
+      local line = frame:cut_top(1)
+      local _, right = line:cut_left(label_w)
+      local box = right:cut_left(field_w)
+      box:field(self.cache.field)
+    else
+      frame:print(label_w + 1, 1, tostring(now))
     end
+    local status = self.cache.notice or self.cache.flash or (typed and (shown and shown.precision or "type a whole number") or "now")
+    frame:print(label_w + field_w + 3, 1, (self.cache.notice and style.error or style.dim)(status))
+
+    local at = now
+    local offsets, order
+    if typed then
+      if not shown then return end
+      at, offsets = shown.at, shown.offsets
+      order = west_to_east(offsets)
+    else
+      offsets, order = offsets_now(self.cache.zones or {}, now)
+    end
+    draw_times(frame, 3, offsets, order, at, typed and shown.fraction)
   end,
 }

@@ -160,7 +160,8 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | -------- | ------------------------------------- | ------------------------------------------------------------------- |
 | `hello`  | `com.harrisonrodgers.hello.hello`     | "hello world"                                                       |
 | `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents; enter focuses one in the same tab    |
-| `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip and the time in six zones; three months' calendars    |
+| `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip for six zones; three months' calendars                |
+| `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
 
 After editing a plugin, run `rex config reload`. It restarts the plugins whose files changed and keeps their open blocks.
 
@@ -170,7 +171,8 @@ After editing a plugin, run `rex config reload`. It restarts the plugins whose f
 `home/.config/claude`:
 
 - `.claude.json`: skips onboarding.
-- `settings.json`: the `opus` model, `auto` theme (follows the terminal's light/dark mode via OSC 11 and mode 2031
+- `settings.json`: the `opus` model, auto-compact at 1M tokens on Opus 5.6 (the default is 400k; set per model with
+  `/autocompact`), `auto` theme (follows the terminal's light/dark mode via OSC 11 and mode 2031
   reports), the fullscreen TUI, a quiet spinner (no tips, just "Processing"), no away summary or turn duration, no
   automatic model switch when safeguards flag a message, Ctrl+G's external editor starts with the last response, no
   attribution or session link in commits and PRs, no error reporting (telemetry: see the zshrc above), the
