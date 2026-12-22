@@ -52,8 +52,9 @@ docker run \
         # Rex server (and sshd); a failure shows in `docker logs` instead of stopping the container
         "$HOME/.local/bin/,rex-start" || echo ",rex-start failed" >&2
 
-        # Install each time spawning a new container to get the latest possible version
-        nix profile add nixpkgs#claude-code --refresh --impure || echo "claude-code install failed" >&2
+        # Install each time spawning a new container to get the latest possible version. From nixpkgs master, not the
+        # `nixpkgs` registry entry (nixpkgs-unstable): master gets claude-code updates sooner.
+        nix profile add github:NixOS/nixpkgs/master#claude-code --refresh --impure || echo "claude-code install failed" >&2
 
         # On stop, sign the Tailscale node out: the ephemeral device is deleted at once, so the next start gets the
         # same name (not <name>-1). Waiting in the background lets bash run the trap; `exec sleep` would never run it.

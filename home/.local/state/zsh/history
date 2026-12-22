@@ -21,6 +21,7 @@
 : 1670000000:0;nix profile upgrade --all --refresh
 : 1670000000:0;nix profile upgrade --all
 : 1670000000:0;nix profile upgrade claude-code --refresh --impure
+: 1670000000:0;nix profile add github:NixOS/nixpkgs/master#claude-code --refresh --impure
 : 1670000000:0;nix profile add nixpkgs#claude-code --refresh --impure
 : 1670000000:0;nix profile add nixpkgs#cowsay
 : 1670000000:0;nix profile remove nixpkgs#cowsay

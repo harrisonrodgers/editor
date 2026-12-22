@@ -32,7 +32,8 @@ Run it from the repo root: the repo is mounted at `/host` and `env` is read from
 - On every start, the container's entrypoint starts `cron`.
 - The container and its hostname are `<host>`, this machine's short name (e.g. `mac01`).
 - On start, the container sets the git user name and email (hard-coded in the run scripts) and installs the latest
-  `claude` (`nix profile add nixpkgs#claude-code`).
+  `claude` from nixpkgs master, which gets new versions sooner than nixpkgs-unstable
+  (`nix profile add github:NixOS/nixpkgs/master#claude-code`).
 - The scripts run the `latest` image (the newest build). To run an older build, set `VERSION` in the run script to
   its date.
 - If installing `claude` fails (e.g. offline), the container keeps running without it.
@@ -158,8 +159,8 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | plugin   | flavor                                | shows                                                               |
 | -------- | ------------------------------------- | ------------------------------------------------------------------- |
 | `hello`  | `com.harrisonrodgers.hello.hello`     | "hello world"                                                       |
-| `agents` | `com.harrisonrodgers.agents.overview` | the session's coding agents and their status; enter focuses one    |
-| `clock`  | `com.harrisonrodgers.clock.world`     | this month's calendar and the time in six zones (Sydney first)      |
+| `agents` | `com.harrisonrodgers.agents.overview` | the session's coding agents and their status; enter focuses one     |
+| `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip and the time in six zones; three months' calendars    |
 
 After editing a plugin, restart it with `rex api call server.plugin_restart '{"name":"<plugin>"}'`.
 
