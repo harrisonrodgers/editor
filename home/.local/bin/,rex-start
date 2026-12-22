@@ -17,7 +17,7 @@ fi
 # direct IPv6 path, pings work but rex hangs. /proc/sys is read-only, so set it on a preferred copy of the default route.
 raise_ipv6_mtu() {
     local mtu gateway='' ip
-    mtu=$(cat /sys/class/net/eth0/mtu) || return
+    mtu=$(cat /sys/class/net/eth0/mtu 2>/dev/null) || return 0 # no eth0, e.g. `docker run --network host`
     [ "$(cat /proc/sys/net/ipv6/conf/eth0/mtu 2>/dev/null || echo "$mtu")" -lt "$mtu" ] || return 0
     ip=$(command -v ip) || return
     for _ in {1..10}; do # the default route comes with the router's first advertisement
