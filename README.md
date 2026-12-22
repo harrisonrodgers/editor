@@ -159,10 +159,10 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | plugin   | flavor                                | shows                                                               |
 | -------- | ------------------------------------- | ------------------------------------------------------------------- |
 | `hello`  | `com.harrisonrodgers.hello.hello`     | "hello world"                                                       |
-| `agents` | `com.harrisonrodgers.agents.overview` | the session's coding agents and their status; enter focuses one     |
+| `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents; enter focuses one in the same tab    |
 | `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip and the time in six zones; three months' calendars    |
 
-After editing a plugin, restart it with `rex api call server.plugin_restart '{"name":"<plugin>"}'`.
+After editing a plugin, run `rex config reload`. It restarts the plugins whose files changed and keeps their open blocks.
 
 ### Claude Code
 
