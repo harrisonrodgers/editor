@@ -135,6 +135,8 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#renameutils \
     # determine types of files
     nixpkgs#file \
+    # ip: ,rex-start sets the IPv6 route's MTU with it
+    nixpkgs#iproute2 \
     # reference / man pages (using apt's manpages instead as that will cover the non-nix stuff also)
     # nixpkgs#man \
     # nixpkgs#manpages \

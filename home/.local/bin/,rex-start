@@ -12,8 +12,26 @@ if [ -n "$ssh_keys" ]; then
     sudo /usr/sbin/sshd && echo ",rex-start: sshd started" >&2
 fi
 
+# Let IPv6 packets be as big as eth0's MTU. Apple container's network advertises an IPv6 MTU of 1280 whatever `--network
+# mtu=` says, so the kernel would fragment Tailscale's full-size packets (~1360 bytes). The fragments get lost: over a
+# direct IPv6 path, pings work but rex hangs. /proc/sys is read-only, so set it on a preferred copy of the default route.
+raise_ipv6_mtu() {
+    local mtu gateway='' ip
+    mtu=$(cat /sys/class/net/eth0/mtu) || return
+    [ "$(cat /proc/sys/net/ipv6/conf/eth0/mtu 2>/dev/null || echo "$mtu")" -lt "$mtu" ] || return 0
+    ip=$(command -v ip) || return
+    for _ in {1..10}; do # the default route comes with the router's first advertisement
+        gateway=$("$ip" -6 route show default dev eth0 | awk '{ print $3; exit }')
+        [ -n "$gateway" ] && break
+        sleep 0.5
+    done
+    [ -n "$gateway" ] || return 0 # no IPv6 out of the container
+    sudo "$ip" -6 route replace default via "$gateway" dev eth0 metric 512 mtu "$mtu"
+}
+
 args=()
 if [ -n "$ts_key" ]; then
+    raise_ipv6_mtu || echo ",rex-start: raising the IPv6 MTU failed; rex may hang over direct IPv6 Tailscale paths" >&2
     # rex reads the key from a file, not the command line (where `ps` would show it)
     key_file="${HOME}/.local/state/rex/tailscale-auth-key"
     mkdir -p "${key_file%/*}"

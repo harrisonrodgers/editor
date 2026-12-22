@@ -150,6 +150,11 @@ server, reachable in these ways (`container logs <host>` shows what started):
   without a clean stop (e.g. the machine crashes), the old device lingers until Tailscale removes it. Until then a
   restart gets `<name>-1`: delete the old device in the admin console and restart.
 
+  Tailscale's packets are up to ~1360 bytes, and fragments of them get lost: `tailscale ping` works, but rex hangs. So
+  `run-container.sh` sets the network's MTU to 1500. Apple container still advertises 1280 for IPv6, so `,rex-start`
+  also raises the MTU of the IPv6 default route (this needs `CAP_NET_ADMIN`). To check, `ip -6 route show default`
+  should list a route with `metric 512 mtu 1500`.
+
   A stolen key can then only add ephemeral `tag:no-egress` devices that can't reach any of yours.
 
 Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex.plugin`. Each plugin lives in
