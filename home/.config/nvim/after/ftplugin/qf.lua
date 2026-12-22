@@ -5,6 +5,6 @@ vim.schedule(function()
     local win = vim.fn.bufwinid(buf)
     if win ~= -1 then
         local lines = vim.api.nvim_buf_line_count(buf)
-        vim.api.nvim_win_set_height(win, math.max(1, math.min(lines, 10)))
+        vim.api.nvim_win_resize(win, -1, math.max(1, math.min(lines, 10)))
     end
 end)

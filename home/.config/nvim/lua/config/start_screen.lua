@@ -195,7 +195,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
             vim.wo[win][option] = (option == "signcolumn") and "no" or (option == "colorcolumn") and "" or false
         end
         vim.api.nvim_create_autocmd("BufWinLeave", {
-            buffer = buf,
+            buf = buf,
             once = true,
             callback = function()
                 for option, value in pairs(saved) do

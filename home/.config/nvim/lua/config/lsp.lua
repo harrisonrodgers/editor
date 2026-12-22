@@ -19,10 +19,10 @@ vim.api.nvim_create_autocmd("LspAttach", {
         -- terraformls formats by running the terraform CLI, so only when `terraform` is installed (it isn't, by default).
         -- Whether a server can format is checked when saving, not here: ruff registers formatting dynamically, after
         -- LspAttach, so supports_method() is still false at this point. (Re)creating the autocmd is harmless.
-        vim.api.nvim_clear_autocmds({ group = augroup, buffer = bufnr })
+        vim.api.nvim_clear_autocmds({ group = augroup, buf = bufnr })
         vim.api.nvim_create_autocmd("BufWritePre", {
             group = augroup,
-            buffer = bufnr,
+            buf = bufnr,
             callback = function()
                 local biome = #vim.lsp.get_clients({ bufnr = bufnr, name = "biome" }) > 0
                     and vim.bo[bufnr].filetype ~= "html"
@@ -89,12 +89,12 @@ vim.api.nvim_create_autocmd("LspAttach", {
             local group = vim.api.nvim_create_augroup("LspDocumentHighlight" .. bufnr, { clear = true })
             vim.api.nvim_create_autocmd({ "CursorHold", "CursorHoldI" }, {
                 group = group,
-                buffer = bufnr,
+                buf = bufnr,
                 callback = vim.lsp.buf.document_highlight,
             })
             vim.api.nvim_create_autocmd("CursorMoved", {
                 group = group,
-                buffer = bufnr,
+                buf = bufnr,
                 callback = vim.lsp.buf.clear_references,
             })
         end

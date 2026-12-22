@@ -1,8 +1,8 @@
 -- Plugins are managed by neovim's built-in vim.pack (:help vim.pack). Installed to
 -- $XDG_DATA_HOME/nvim/site/pack/core/opt/. The lockfile (nvim-pack-lock.json) is created on first install and
 -- deliberately not committed: each build installs whatever is latest upstream.
---   Update:  :lua vim.pack.update()   (review the buffer, :write to confirm, :quit to discard)
---   Remove:  delete the plugin from the list below, then :lua vim.pack.del({ "<name>" })
+--   Update:  :packupdate   (review the buffer, :write to confirm, :quit to discard)
+--   Remove:  delete the plugin from the list below, restart nvim, then :packdel <name>
 vim.pack.add({
     -- Theme: builds the colorscheme from a palette (lua/config/palette.lua, colors/terminal.lua)
     "https://github.com/nvim-mini/mini.base16",

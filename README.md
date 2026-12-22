@@ -191,7 +191,7 @@ echo 'CLAUDE_CODE_OAUTH_TOKEN=...' > env
 
 ## Nvim
 
-`neovim` from nixpkgs (0.12 features are used), config in `home/.config/nvim/`: `init.lua` loads the plugins and then
+`neovim` from nixpkgs (0.13 features are used), config in `home/.config/nvim/`: `init.lua` loads the plugins and then
 `lua/config/*.lua` in order (options, autocmds, colorscheme, lint, conform, completion, lsp, ...); the folders below
 hold the rest. The keys are shown on the start screen.
 
@@ -258,7 +258,7 @@ Part of Neovim, no plugin needed.
 
 ### Plugins
 
-Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No lockfile is shipped (a live
+Managed by `vim.pack` (`plugins.lua`), updated with `:packupdate`. No lockfile is shipped (a live
 `nvim-pack-lock.json` is in `.gitignore` and `.dockerignore`), so each build takes the latest.
 
 | plugin                              | for                                         |
@@ -271,7 +271,7 @@ Managed by `vim.pack` (`plugins.lua`), updated with `:lua vim.pack.update()`. No
 | `telescope.nvim` (+ `plenary.nvim`) | pickers: files, grep, LSP, diagnostics      |
 | `gitsigns.nvim`                     | git gutter, blame                           |
 | `hlchunk.nvim`                      | line number highlight for the current chunk |
-| `mini.misc`                         | cwd to project root (`setup_auto_root`)     |
+| `mini.misc`                         | cwd to project root (`rooter.lua`)          |
 
 ### Treesitter
 
