@@ -8,7 +8,7 @@
 --   h/l or left/right  shift the strip an hour earlier/later    r  reset it
 --   H/L                a day earlier/later
 --   n/N                next/previous clock change (daylight saving)
---   c                  hide/show the calendars
+--   tab                hide/show the calendars
 --
 -- The calendars follow the first zone in ZONES. When the strip is shifted, they
 -- show the months around the day it was moved to, the "viewed" day.
@@ -428,7 +428,7 @@ rex.block_type {
   end,
 
   keys = {
-    c = function(self) self.state.calendars_hidden = not self.state.calendars_hidden end,
+    tab = function(self) self.state.calendars_hidden = not self.state.calendars_hidden end,
     r = function(self) self.cache.view = nil end,
   },
   key = function(self, ev)
@@ -451,7 +451,7 @@ rex.block_type {
       { key = "h/l", label = "hours" },
       { key = "H/L", label = "days" },
       { key = "n/N", label = "dst" },
-      { key = "c", label = self.state.calendars_hidden and "show calendars" or "hide calendars" },
+      { key = "tab", label = "toggle cal" },
       { key = "r", label = view and base and "reset (" .. shift_text((view.start - base) / 3600) .. ")" or "reset" },
     }
 
