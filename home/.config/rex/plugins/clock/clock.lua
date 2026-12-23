@@ -8,6 +8,7 @@
 --   h/l or left/right  shift the strip an hour earlier/later    r  reset it
 --   H/L                a day earlier/later
 --   n/N                next/previous clock change (daylight saving)
+--   c                  hide/show the calendars
 --
 -- The calendars follow the first zone in ZONES. When the strip is shifted, they
 -- show the months around the day it was moved to, the "viewed" day.
@@ -16,7 +17,7 @@
 -- east. It counts up with the current time until you type or paste another.
 --
 --   0-9 and -  type over it    backspace, arrows  edit it    r  back to now
---   y          copy it
+--   y          yank (copy) it
 --
 -- The first 10 digits are seconds and any after them are a fraction, however
 -- many there are: 1797943152123 is 1797943152.123.
@@ -222,12 +223,16 @@ local function draw_calendar(frame, x, y, year, month, marks)
   end
 end
 
+-- The zone names' column, left of the hours: "CHI" or "-06", and a space. A zone with
+-- a part-hour offset, like "+0530", would need 6.
+local STRIP_LABEL_W = 4
+
 -- Draws the strip from row y, starting at the time view_start, or around now if
 -- that's nil. Returns the row after it, the time it starts at when view_start is
 -- nil, and its number of columns.
 local function draw_strip(frame, y, zones, offsets, order, now, view_start)
-  local label_w = 5
-  local n = math.min(24, math.floor((frame.width - label_w - 1) / CELL_W))
+  local label_w = STRIP_LABEL_W
+  local n = math.min(24, math.floor((frame.width - label_w) / CELL_W))
   local home = offsets[1] -- the first zone in ZONES
   if n < 4 or not home or not order[1] then return y end
   -- Instant of the first column: midnight in the home zone, so its row runs
@@ -243,7 +248,7 @@ local function draw_strip(frame, y, zones, offsets, order, now, view_start)
   local base = start
   start = view_start or base
   local now_col = math.floor((now - start) / 3600) -- 0-based; may be off the strip
-  local x0 = 2 + label_w
+  local x0 = 1 + label_w
 
   -- Names the days of a row on line ly: its first day, then each day that
   -- starts within the strip, over that midnight. "TUE 2026-12-22", or less of
@@ -272,12 +277,12 @@ local function draw_strip(frame, y, zones, offsets, order, now, view_start)
       -- The weekday line goes above the top row only.
       local label_y = first and 1 or 0
       if y + label_y + 1 > frame.height then break end
-      frame:print(2, y + label_y, style.zone(ZONES[i][1]))
+      frame:print(1, y + label_y, style.zone(ZONES[i][1]))
       -- Its UTC offset under it: "-06", or "+0530" for a part-hour offset. It's
       -- the one in effect now or, when shifted, in the middle of the strip.
       local shown = view_start and period_at(zones[i], start + math.floor(n / 2) * 3600) or o
       local short = shown.text:gsub(":00$", ""):gsub(":", "")
-      frame:print(2, y + label_y + 1, style.dim(short))
+      frame:print(1, y + label_y + 1, style.dim(short))
       local last_ck, last_h -- of the cell before
       for k = 0, n - 1 do
         local t = start + k * 3600
@@ -333,7 +338,7 @@ local function draw_times(frame, y, offsets, order, at, fraction)
   for _, i in ipairs(order) do
     if y > frame.height then break end
     local z, o = ZONES[i], offsets[i]
-    local x = frame:print(2, y, style.zone(string.format("%-" .. name_w .. "s  ", z[1])))
+    local x = frame:print(1, y, style.zone(string.format("%-" .. name_w .. "s  ", z[1])))
     if not o then
       frame:print(x, y, style.dim("(unknown zone " .. z[2] .. ")"))
     else
@@ -402,6 +407,15 @@ local function shift_text(hours)
   return string.format("%+dd", hours / 24)
 end
 
+-- Rex sends only the first press of a held key to a function in `keys`, and drops the
+-- repeats. The `key` callback gets both, so the keys worth holding are handled there.
+local HOLDABLE = {
+  h = shift_strip(-1), left = shift_strip(-1),
+  l = shift_strip(1), right = shift_strip(1),
+  H = shift_strip(-24), L = shift_strip(24),
+  n = jump_to_change(1), N = jump_to_change(-1),
+}
+
 rex.block_type {
   name = "com.harrisonrodgers.clock.world",
   title = "World clock",
@@ -414,12 +428,13 @@ rex.block_type {
   end,
 
   keys = {
-    h = shift_strip(-1), left = shift_strip(-1),
-    l = shift_strip(1), right = shift_strip(1),
-    H = shift_strip(-24), L = shift_strip(24),
-    n = jump_to_change(1), N = jump_to_change(-1),
+    c = function(self) self.state.calendars_hidden = not self.state.calendars_hidden end,
     r = function(self) self.cache.view = nil end,
   },
+  key = function(self, ev)
+    local run = HOLDABLE[ev.key]
+    if run then run(self) end
+  end,
 
   draw = function(self, full_frame)
     local view = self.cache.view
@@ -435,9 +450,12 @@ rex.block_type {
     footer:hints {
       { key = "h/l", label = "hours" },
       { key = "H/L", label = "days" },
-      { key = "n/N", label = "clock changes" },
+      { key = "n/N", label = "dst" },
+      { key = "c", label = self.state.calendars_hidden and "show calendars" or "hide calendars" },
       { key = "r", label = view and base and "reset (" .. shift_text((view.start - base) / 3600) .. ")" or "reset" },
     }
+
+    if self.state.calendars_hidden then return end
 
     -- Days to mark in the calendars, the later ones here winning.
     local marks = {}
@@ -465,11 +483,18 @@ rex.block_type {
       if m[2] < 1 then m[1], m[2] = m[1] - 1, 12 end
       if m[2] > 12 then m[1], m[2] = m[1] + 1, 1 end
     end
-    local fits = math.floor((frame.width - 1 + CAL_GAP) / (CAL_WIDTH + CAL_GAP))
+    local fits = math.floor((frame.width + CAL_GAP) / (CAL_WIDTH + CAL_GAP))
     if fits < 3 then table.remove(months, 1) end -- drop last month first
     if fits < 2 then table.remove(months, 2) end -- then next month
+    -- Centred under the strip, zone names included, or as near as fits.
+    local width = #months * (CAL_WIDTH + CAL_GAP) - CAL_GAP
+    local x = 1
+    if columns then
+      x = 1 + math.floor((STRIP_LABEL_W + columns * CELL_W - width) / 2)
+      x = math.max(1, math.min(x, frame.width - width + 1))
+    end
     for k, m in ipairs(months) do
-      draw_calendar(frame, 2 + (k - 1) * (CAL_WIDTH + CAL_GAP), y, m[1], m[2], marks)
+      draw_calendar(frame, x + (k - 1) * (CAL_WIDTH + CAL_GAP), y, m[1], m[2], marks)
     end
   end,
 }
@@ -587,14 +612,14 @@ rex.block_type {
     local typed = self.state.typed
     footer:hints {
       { key = "0-9", label = "type or paste a time" },
-      { key = "y", label = "copy" },
+      { key = "y", label = "yank" },
       { key = "r", label = typed and "back to now" or "reset" },
     }
 
     local now, shown = os.time(), self.cache.shown
     -- The box grows with the number, leaving room for the text after it.
-    local label_w, field_w = 8, math.max(22, math.min(#(typed or "") + 2, full_frame.width - 40))
-    frame:print(2, 1, style.title("Epoch"))
+    local label_w, field_w = 7, math.max(22, math.min(#(typed or "") + 2, full_frame.width - 40))
+    frame:print(1, 1, style.title("Epoch"))
     frame:print(label_w, 1, style.dim("["))
     frame:print(label_w + field_w + 1, 1, style.dim("]"))
     if typed then

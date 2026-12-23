@@ -158,13 +158,12 @@ server, reachable in these ways (`container logs <host>` shows what started):
   A stolen key can then only add ephemeral `tag:no-egress` devices that can't reach any of yours.
 
 Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex.plugin`. Each plugin lives in
-`plugins/<name>/` beside it, loaded as a Lua module by dotted path (`module = "plugins.hello.hello"` is
-`plugins/hello/hello.lua`). Each is a block with a terminal UI; open one with `rex block new <flavor>`:
+`plugins/<name>/` beside it, loaded as a Lua module by dotted path (`module = "plugins.clock.clock"` is
+`plugins/clock/clock.lua`). Each is a block with a terminal UI; open one with `rex block new <flavor>`:
 
 | plugin   | flavor                                | shows                                                               |
 | -------- | ------------------------------------- | ------------------------------------------------------------------- |
-| `hello`  | `com.harrisonrodgers.hello.hello`     | "hello world"                                                       |
-| `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents; enter focuses one in the same tab    |
+| `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents; enter shows any of them              |
 | `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip for six zones; three months' calendars                |
 | `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
 
