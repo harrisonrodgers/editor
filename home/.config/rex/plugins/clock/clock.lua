@@ -354,7 +354,7 @@ local function draw_times(frame, y, offsets, order, at, fraction)
         if k > 1 then x = frame:print(x, y, style.dim("/")) end
         x = frame:print(x, y, n == o.abbr and n or style.dim(n))
       end
-      frame:print(x + math.max(1, 10 - names_w + 1), y, style.dim(o.text))
+      frame:print(x + math.max(1, 10 - names_w + 1), y, o.text)
     end
     y = y + 1
   end
