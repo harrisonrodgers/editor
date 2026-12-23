@@ -2,7 +2,7 @@
 -- this Rex server's terminals, from the status they report (OSC 7501). This
 -- session's agents come first.
 --
---   j/k or up/down  move    o  open the agent's pane    r  refresh now
+--   j/k or up/down  move    o  open the agent's pane
 --
 -- When an agent fails, is blocked or finishes, the selection moves to it and the whole pane
 -- takes its colour, so you can see that from afar and press o.
@@ -367,7 +367,6 @@ rex.block_type {
 
   keys = {
     o = open_agent,
-    r = refresh,
   },
   key = function(self, ev)
     local run = HOLDABLE[ev.key]
@@ -390,7 +389,6 @@ rex.block_type {
       list.hints(footer, {
         { key = "j/k", label = "move" },
         { key = "o", label = "open" },
-        { key = "r", label = "refresh" },
       }, tint)
     end
     if #agents == 0 then
