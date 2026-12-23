@@ -18,7 +18,6 @@ fi
 raise_ipv6_mtu() {
     local mtu gateway='' ip
     mtu=$(cat /sys/class/net/eth0/mtu 2>/dev/null) || return 0 # no eth0, e.g. `docker run --network host`
-    [ "$(cat /proc/sys/net/ipv6/conf/eth0/mtu 2>/dev/null || echo "$mtu")" -lt "$mtu" ] || return 0
     ip=$(command -v ip) || return
     for _ in {1..10}; do # the default route comes with the router's first advertisement
         gateway=$("$ip" -6 route show default dev eth0 | awk '{ print $3; exit }')
@@ -26,6 +25,8 @@ raise_ipv6_mtu() {
         sleep 0.5
     done
     [ -n "$gateway" ] || return 0 # no IPv6 out of the container
+    # Check only now: the advertisement that brings the route is also what lowers the IPv6 MTU
+    [ "$(cat /proc/sys/net/ipv6/conf/eth0/mtu 2>/dev/null || echo "$mtu")" -lt "$mtu" ] || return 0
     sudo "$ip" -6 route replace default via "$gateway" dev eth0 metric 512 mtu "$mtu"
 }
 
