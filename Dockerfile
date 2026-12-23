@@ -137,6 +137,8 @@ RUN curl -fsSL https://nixos.org/nix/install | sh -s -- --no-daemon --no-channel
     nixpkgs#file \
     # ip: ,rex-start sets the IPv6 route's MTU with it
     nixpkgs#iproute2 \
+    # ping, tracepath (e.g. to check path MTU); ping needs sudo here
+    nixpkgs#iputils \
     # reference / man pages (using apt's manpages instead as that will cover the non-nix stuff also)
     # nixpkgs#man \
     # nixpkgs#manpages \

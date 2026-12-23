@@ -557,6 +557,7 @@ Used by nvim (see Nvim) unless noted; all of them also work on the command line.
 | `websocat`       | websocket client                                             | rust |
 | `grpcurl`        | grpc client                                                  | go   |
 | `bind`           | dns: `dig`, `nslookup`                                       | C    |
+| `iputils`        | `ping` (needs sudo), `tracepath` (path MTU)                  | C    |
 | `prometheus.cli` | `promtool`: check prometheus rules / configs, query a server | go   |
 
 ### Containers & Kubernetes
