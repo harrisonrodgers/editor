@@ -2,53 +2,98 @@
 -- this Rex server's terminals, from the status they report (OSC 7501). This
 -- session's agents come first.
 --
---   j/k or up/down  move    o or enter  show the agent's pane    r  refresh now
+--   j/k or up/down  move    o  open the agent's pane    r  refresh now
 --
--- A "done" row is filled with colour until you have been in the agent's pane. After
--- that it's "seen", this plugin's own state, which still reads "done" but isn't filled.
+-- When an agent fails, is blocked or finishes, the selection moves to it and the whole pane
+-- takes its colour, so you can see that from afar and press o.
+--
+-- A "done" agent becomes "idle" once you have been in its pane.
 -- Rex tells plugins which pane has the focus, but not whether you're at the screen.
 --
 -- A block's own callbacks (create, keys, on) can only reach the block's session.
 -- The plugin's rex.on handlers and rex.after/rex.every timers can reach them all
 -- (needs Rex 1.1.0-preview.3), so everything that calls the Rex API runs in those.
 
+local panes = require("plugins.shared.panes")
+local list = require("plugins.shared.list")
+
 -- Status changes and closed panes arrive as events. This catches the rest, such as
--- new titles and moved tabs, and updates the ages.
+-- new titles and moved tabs.
 local REFRESH_SECONDS = 10
 
-local style = {
-  title = rex.tui.style { bold = true },
-  dim   = rex.tui.style { fg = "#808080" },
-  error = rex.tui.style { fg = "#f7768e", bold = true },
-}
-
-local STATE_COLORS = {
-  working = "#7aa2f7", -- blue
-  done    = "#9ece6a", -- green
-  seen    = "#9ece6a", -- the same green, but see QUIET
-  blocked = "#e0af68", -- yellow
-  error   = "#f7768e", -- red
-  idle    = "#a0a0a0", -- grey
-}
--- These have nothing for you to do, so only the state's name is coloured, not the row.
-local QUIET = { working = true, seen = true, idle = true }
-local state_style, row_style = {}, {} -- the name in the colour, and dark text on it
-for state, color in pairs(STATE_COLORS) do
-  state_style[state] = rex.tui.style { fg = color }
-  row_style[state] = rex.tui.style { fg = "#1a1b26", bg = color, bold = true }
+-- The age turns orange when two thirds of the prompt cache's lifetime has gone (40 minutes
+-- of an hour), and red at five sixths (50 minutes). lifetime is nil if it isn't known.
+local function age_color(seconds, lifetime)
+  if lifetime and seconds >= lifetime * 5 / 6 then return "red" end
+  if lifetime and seconds >= lifetime * 2 / 3 then return "orange" end
+  return "dim"
 end
-local MARKER = "▶" -- beside the selected row
-local INDENT = 2 -- the marker's column and a space
 
--- "2026-12-21T11:25:05.56Z" -> seconds ago, or nil.
-local function age(updated_at)
-  if not updated_at then return nil end
-  local t = rex.time.parse(updated_at)
-  if not t then return nil end
-  local s = math.max(0, math.floor(rex.time.now() - t))
+-- All bold but idle.
+local STATE_COLORS = { working = "bold_blue", done = "green", blocked = "amber", error = "red", idle = "text" }
+local INDENT = 2 -- under the session's name
+
+-- "35m", or "exp" once the prompt cache has expired. lifetime is nil if it isn't known.
+local function age_text(s, lifetime)
+  if not s then return "" end
+  if lifetime and s >= lifetime then return "exp" end
   if s < 60 then return s .. "s" end
   if s < 3600 then return math.floor(s / 60) .. "m" end
-  return math.floor(s / 3600) .. "h"
+  if s < 86400 then return math.floor(s / 3600) .. "h" end
+  return math.floor(s / 86400) .. "d"
+end
+
+-- Claude Code's prompt cache lasts for a time from the start of the last request that used
+-- it. The status it reports to Rex doesn't have that, and changes without a request, such
+-- as when you dismiss a question. Its session files do: they log each request's start, and
+-- each reply's cache use. This reads just those lines, from the end of the file.
+local READ_REQUESTS = [[
+tail -c 4000000 "$1" | jq -rR 'fromjson? |
+  if .type == "api-request" and (.querySource // "" | startswith("repl_main_thread")) then "request \(.timestamp)"
+  elif .type == "assistant" and .isSidechain != true and .message.usage.cache_creation then
+    .message.usage.cache_creation | "cached \(.ephemeral_1h_input_tokens // 0) \(.ephemeral_5m_input_tokens // 0)"
+  else empty end' | tail -n 100
+]]
+local CLAUDE_DIR = os.getenv("CLAUDE_CONFIG_DIR") or rex.fs.home_dir() .. "/.config/claude"
+local requests = {} -- by file: { reported, at, lifetime, new }
+
+-- What a Claude Code session's file says about its requests, as a table with:
+--   at        when the last one started, or nil if it isn't known
+--   lifetime  how long its cache lasts, in seconds, or nil
+--   new       true if there hasn't been one
+-- Reads the file again only when reported, the time of the agent's last status, changes.
+-- Claude Code reports one as it works and when it stops, so nothing is missed for long.
+local function last_request(cwd, session, reported)
+  local projects = CLAUDE_DIR .. "/projects"
+  local path = projects .. "/" .. cwd:gsub("[^%w]", "-") .. "/" .. session .. ".jsonl"
+  -- The file is created by the first message.
+  if not rex.fs.stat(path) then return { new = rex.fs.stat(projects) ~= nil } end
+  local known = requests[path]
+  if known and known.reported == reported then return known end
+
+  local r = rex.exec({ "sh", "-c", READ_REQUESTS, "sh", path }, { timeout = 5 })
+  if not r or r.code ~= 0 then return known or {} end -- try again next time
+  local found = { reported = reported, new = r.stdout == "" }
+  for line in r.stdout:gmatch("[^\n]+") do
+    local at = line:match("^request (.+)")
+    local hour, five_minutes = line:match("^cached (%d+) (%d+)")
+    if at then found.at = rex.time.parse(at)
+    elseif hour and tonumber(hour) > 0 then found.lifetime = 3600
+    elseif five_minutes and tonumber(five_minutes) > 0 then found.lifetime = 300 end
+  end
+  requests[path] = found
+  return found
+end
+
+-- The folder and session ID of the Claude Code running as process pid in a terminal, from
+-- the command it gives Rex to resume it with.
+local function claude_session(terminal, pid)
+  for _, rec in ipairs((terminal:call("program_resume_records", {}) or {}).records or {}) do
+    if rec.program == "claude" and (rec.owner or {}).pid == pid then
+      local session = table.concat(rec.command or {}, " "):match("%-%-resume (%x+%-[%x%-]+)")
+      if session and rec.cwd then return rec.cwd, session end
+    end
+  end
 end
 
 local open_blocks = {} -- this plugin's blocks, as keys
@@ -74,6 +119,9 @@ local function collect_session(session_id, found)
       local records = status and status.records or {}
       local title = #records > 0 and (h:call("title", {}) or {}).title or ""
       for _, rec in ipairs(records) do
+        local cwd, session
+        if rec.app == "claude-code" then cwd, session = claude_session(h, (rec.owner or {}).pid) end
+        local request = cwd and last_request(cwd, session, rec.updated_at) or {}
         agents[#agents + 1] = {
           block_id = b.block_id,
           session_id = session_id,
@@ -82,7 +130,11 @@ local function collect_session(session_id, found)
           window_id = b.window_id,
           state = STATE_COLORS[rec.state] and rec.state or "idle",
           title = title ~= "" and title or b.label or "",
+          message = rec.msg or "", -- what it's doing, or needs from you
           updated_at = rec.updated_at,
+          request_at = request.at,
+          cache_lifetime = request.lifetime,
+          new = request.new and rec.state == "idle",
         }
       end
     end
@@ -118,7 +170,7 @@ local function mark_seen(found)
   for _, a in ipairs(found.agents) do
     if a.state == "done" and (seen[done_key(a)] or a.block_id == current) then
       still[done_key(a)] = true
-      a.state = "seen"
+      a.state = "idle"
     end
   end
   -- Forget the rest, unless a session couldn't be read: its agents are only missing for now.
@@ -128,16 +180,49 @@ local function mark_seen(found)
   seen = still
 end
 
+-- The states that need you, most urgent first.
+local URGENT = { "error", "blocked", "done" }
+-- The colour behind the whole pane when an agent in that state is selected. As the selection
+-- moves to an agent that needs you, this is also what gets your attention.
+local TINTS = { error = "red", blocked = "orange", done = "green" }
+
+-- The agent that needs you most, the latest to report it if there are several, or nil if
+-- none does.
+local function most_urgent(agents)
+  for _, state in ipairs(URGENT) do
+    local last
+    for _, a in ipairs(agents) do
+      -- These times are all in the same format, so they sort as text.
+      if a.state == state and (not last or (a.updated_at or "") > (last.updated_at or "")) then last = a end
+    end
+    if last then return last end
+  end
+end
+
+-- Selects the agent that needs you most when that becomes a different one, so that o opens
+-- it. In between, the selection stays where you move it until you leave the pane (see
+-- on.focus), and this waits while you're moving it.
+local MOVING_SECONDS = 5
+local function select_urgent(self)
+  local a = most_urgent(self.cache.agents)
+  local key = a and a.block_id .. " " .. a.state
+  if key == self.cache.urgent then return end
+  if a and self.cache.moved_at and rex.time.now() - self.cache.moved_at < MOVING_SECONDS then return end
+  self.cache.urgent = key
+  if a then self.state.selected_id = a.block_id end
+end
+
 -- Gives a block the latest agents, its own session's first.
 local function show_latest(self)
   local place = latest.places[self.id]
   local own, others = {}, {}
   for _, a in ipairs(latest.agents) do
-    local list = place and a.session_id == place.session_id and own or others
-    list[#list + 1] = a
+    local group = place and a.session_id == place.session_id and own or others
+    group[#group + 1] = a
   end
   self.cache.agents = table.move(others, 1, #others, #own + 1, own)
   self.cache.failed = latest.failed
+  select_urgent(self)
   self.state.seen = seen -- for after a plugin restart
   self:redraw()
 end
@@ -176,6 +261,9 @@ rex.on("terminal.program_status_removed", refresh)
 rex.on("block_closed", refresh)
 rex.on("session_view_changed", refresh) -- the focus moved, among others
 rex.every(REFRESH_SECONDS, collect)
+rex.every(1, function() -- the ages count up by themselves
+  for block in pairs(open_blocks) do block:redraw() end
+end)
 
 -- The row of the selected agent, or 1 when it's gone.
 local function selected_row(self)
@@ -189,46 +277,21 @@ local function move(delta)
   return function(self)
     local agents = self.cache.agents or {}
     if #agents == 0 then return end
-    self.cache.notice = nil
+    self.cache.notice, self.cache.moved_at = nil, rex.time.now()
     self.state.selected_id = agents[(selected_row(self) - 1 + delta) % #agents + 1].block_id
   end
 end
 
--- A short message for a failed attempt to show an agent's tab.
-local function focus_error(err)
-  err = tostring(err)
-  if err:find("accepting actions", 1, true) or err:find("Remote Control", 1, true) then
-    return "Can't switch tabs: turn on Remote Control in Rex's Settings > General."
-  end
-  return "Can't switch tabs: " .. err
-end
-
--- Shows the agent's pane. If it's in another tab or session, asks the app that owns
--- this block to show that tab first, because the app doesn't follow the server's active
--- tab. That needs the app's Remote Control setting on; if it fails, the focus stays put.
--- Returns an error message if it fails.
+-- Shows the agent's pane. Returns an error message if it fails.
 local function show_agent(block_id, a)
   local place = latest.places[block_id]
-  local listed = place and rex.session.list_blocks({ session_id = place.session_id })
-  local owner, own_window
-  for _, b in ipairs((listed or {}).blocks or {}) do
-    if b.block_id == block_id then owner, own_window = b.owner, b.window_id end
-  end
-  if owner and a.window_id ~= own_window then
-    local ok, err = rex.client.perform({
-      client_id = owner,
-      action = "session.select",
-      args = { session_id = a.session_id, window_id = a.window_id },
-    })
-    if not ok then return focus_error(err) end
-  end
-  local ok, err = rex.session.focus_block({ session_id = a.session_id, block_id = a.block_id })
-  if not ok then return focus_error(err) end
+  local err = panes.show(place and panes.find(place.session_id, block_id), a)
+  if err then return err end
   current_session = a.session_id -- even if its focus was there already
   refresh()
 end
 
-local function focus(self)
+local function open_agent(self)
   local a = (self.cache.agents or {})[selected_row(self)]
   if not a then return end
   self.cache.notice = nil
@@ -245,6 +308,37 @@ local HOLDABLE = {
   k = move(-1), up = move(-1),
 }
 
+local STATE_W, AGE_W = 7, 3 -- "working" and "59m"
+local MESSAGE_MIN = 12 -- leave the message out if there's less room than this
+
+-- Draws "  working w2 Title message        5s".
+local function draw_agent(line, a, window_w, is_selected, tint)
+  local look = list.start(line, is_selected, tint)
+  local x = 1 + INDENT
+  line:print(x, 1, look[STATE_COLORS[a.state]](a.state))
+  x = x + STATE_W + 1
+  line:print(x, 1, look.text("w" .. tostring(a.window or "?")))
+  x = x + window_w + 1
+
+  local room = line.width - AGE_W - x -- for the title and the message, with a space after
+  local title_max = room
+  if a.message ~= "" and room * 0.4 >= MESSAGE_MIN then title_max = math.floor(room * 0.6) end
+  local title = list.cut(a.title, math.max(1, title_max))
+  line:print(x, 1, look.text(title))
+  local title_w = rex.text.width(title)
+  local message_room = room - title_w - 1
+  if a.message ~= "" and message_room >= MESSAGE_MIN then
+    line:print(x + title_w + 1, 1, look.dim(list.cut(a.message, message_room)))
+  end
+
+  -- Since its last request to Claude if that's known, else since it last reported a status.
+  local since = a.request_at or a.updated_at and rex.time.parse(a.updated_at)
+  local s = since and math.max(0, math.floor(rex.time.now() - since))
+  local lifetime = a.request_at and a.cache_lifetime
+  local ago = a.new and "new" or age_text(s, lifetime)
+  line:print(line.width - #ago + 1, 1, look[age_color(s or 0, lifetime)](ago))
+end
+
 rex.block_type {
   name = "com.harrisonrodgers.agents.overview",
   title = "Agents",
@@ -260,13 +354,19 @@ rex.block_type {
 
   on = {
     focus = function(self, ev)
-      local place = ev.focused and latest and latest.places[self.id]
-      if place then current_session = place.session_id end
+      if ev.focused then
+        local place = latest and latest.places[self.id]
+        if place then current_session = place.session_id end
+      elseif self.cache.agents then
+        -- Back to the agent that needs you most, so that the pane has its colour.
+        self.cache.urgent, self.cache.moved_at = nil, nil
+        select_urgent(self)
+      end
     end,
   },
 
   keys = {
-    o = focus, enter = focus,
+    o = open_agent,
     r = refresh,
   },
   key = function(self, ev)
@@ -276,63 +376,53 @@ rex.block_type {
 
   draw = function(self, frame)
     local agents = self.cache.agents or {}
+    local current = selected_row(self)
+    local tint = agents[current] and TINTS[agents[current].state]
+    local look = list.look(tint)
     local body, footer = frame:cut_bottom(1)
     if self.cache.notice then
-      footer:print(1, 1, style.error(rex.text.truncate(self.cache.notice, footer.width)))
+      list.start(footer, false, tint)
+      footer:print(1, 1, look.red(list.cut(self.cache.notice, footer.width)))
     elseif self.cache.failed then
-      footer:print(1, 1, style.dim(rex.text.truncate("Couldn't read every session.", footer.width)))
+      list.start(footer, false, tint)
+      footer:print(1, 1, look.dim(list.cut("Couldn't read every session.", footer.width)))
     else
-      footer:hints {
+      list.hints(footer, {
         { key = "j/k", label = "move" },
-        { key = "o/enter", label = "focus" },
+        { key = "o", label = "open" },
         { key = "r", label = "refresh" },
-      }
+      }, tint)
     end
     if #agents == 0 then
-      body:print(1, 1, style.dim(self.cache.agents and "No agents are reporting a status." or "Looking for agents..."))
+      body:print(1, 1, look.dim(self.cache.agents and "No agents are reporting a status." or "Looking for agents..."))
       return
     end
 
     -- A row with each session's name, then its agents.
     local rows, selected = {}, 1
-    local current = selected_row(self)
     for i, a in ipairs(agents) do
       if i == 1 or a.session_id ~= agents[i - 1].session_id then rows[#rows + 1] = { session = a.session } end
       rows[#rows + 1] = { agent = a }
       if i == current then selected = #rows end
     end
-    -- The title takes the spare width, which puts the age at the right edge.
-    local title_w = math.max(1, body.width - INDENT - (7 + 3 + 4) - 3)
-    -- Each agent is a list of one, not a row of one long list, because a list
-    -- would cut the session names to the width of the state column.
-    local columns = { 7, 3, title_w, { width = 4, align = "right" } }
-    local function cells(a)
-      return {
-        state_style[a.state](a.state == "seen" and "done" or a.state),
-        style.dim("w" .. tostring(a.window or "?")),
-        a.title,
-        style.dim(age(a.updated_at) or ""),
-      }
-    end
+    local window_w = 2
+    for _, a in ipairs(agents) do window_w = math.max(window_w, #tostring(a.window or "?") + 1) end
     -- Scroll just far enough to show the selected agent.
     local offset = math.max(0, selected - body.height)
     for i = offset + 1, math.min(#rows, offset + body.height) do
       local line
       line, body = body:cut_top(1)
       if rows[i].session then
-        line:print(1, 1, style.title(rex.text.truncate(rows[i].session, line.width)))
+        list.start(line, false, tint)
+        line:print(1, 1, look.title(list.cut(rows[i].session, line.width)))
       else
-        local gutter, rest = line:cut_left(INDENT)
-        if i == selected then gutter:print(1, 1, MARKER) end
-        -- A list only fills rows that are selected, so to it, every row to fill is.
-        rest:list {
-          items = { rows[i].agent },
-          selected = not QUIET[rows[i].agent.state] and 1 or nil,
-          selected_style = row_style[rows[i].agent.state],
-          columns = columns,
-          row = cells,
-        }
+        draw_agent(line, rows[i].agent, window_w, i == selected, tint)
       end
+    end
+    while tint and body.height > 0 do -- the empty lines below
+      local line
+      line, body = body:cut_top(1)
+      list.start(line, false, tint)
     end
   end,
 }

@@ -163,7 +163,7 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 
 | plugin   | flavor                                | shows                                                               |
 | -------- | ------------------------------------- | ------------------------------------------------------------------- |
-| `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents; enter shows any of them              |
+| `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents, what each is doing; o opens one      |
 | `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip for six zones; three months' calendars                |
 | `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
 
