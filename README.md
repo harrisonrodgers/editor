@@ -166,8 +166,14 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | `agents` | `com.harrisonrodgers.agents.overview` | every session's coding agents, what each is doing; o opens one      |
 | `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip for six zones; three months' calendars                |
 | `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
+| `git`    | `com.harrisonrodgers.git.overview`    | branch, uncommitted and unpushed work of every repo under `/host`   |
 
 After editing a plugin, run `rex config reload`. It restarts the plugins whose files changed and keeps their open blocks.
+It doesn't notice a change to `plugins/shared/`, which `agents` and `git` load: restart each of them with
+`rex api call server.plugin_restart '{"name":"agents"}'`.
+
+In `git`, o goes to a pane that's in the repo, s opens a shell there and w opens its remote in the browser. Going to
+another tab or session, there or in `agents`, and w need Remote Control in the Rex app's Settings > General.
 
 ### Claude Code
 
