@@ -26,4 +26,4 @@ After a change, check that the live file and the repo file match (e.g. `diff hom
 ## Notes
 
 - Keep `README.md` up to date when a change affects anything it documents.
-- Don't commit or push unless asked.
+- Don't commit or push unless asked. When asked to commit, commit straight to `master`, without making a branch.
