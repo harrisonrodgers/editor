@@ -123,6 +123,9 @@ local function collect_session(session_id, found)
         if rec.app == "claude-code" then cwd, session = claude_session(h, (rec.owner or {}).pid) end
         local request = cwd and last_request(cwd, session, rec.updated_at) or {}
         agents[#agents + 1] = {
+          -- A pane can have several agents, such as one and its subagents.
+          id = table.concat({ b.block_id, tostring((rec.owner or {}).pid), rec.id or "" }, " "),
+          index = #agents + 1,
           block_id = b.block_id,
           session_id = session_id,
           session = view.label or "",
@@ -141,7 +144,8 @@ local function collect_session(session_id, found)
   end
   table.sort(agents, function(a, b)
     if (a.window or 0) ~= (b.window or 0) then return (a.window or 0) < (b.window or 0) end
-    return a.block_id < b.block_id
+    if a.block_id ~= b.block_id then return a.block_id < b.block_id end
+    return a.index < b.index -- as Rex lists them: an agent before its subagents
   end)
   table.move(agents, 1, #agents, #found.agents + 1, found.agents)
   return true
@@ -205,11 +209,11 @@ end
 local MOVING_SECONDS = 5
 local function select_urgent(self)
   local a = most_urgent(self.cache.agents)
-  local key = a and a.block_id .. " " .. a.state
+  local key = a and a.id .. " " .. a.state
   if key == self.cache.urgent then return end
   if a and self.cache.moved_at and rex.time.now() - self.cache.moved_at < MOVING_SECONDS then return end
   self.cache.urgent = key
-  if a then self.state.selected_id = a.block_id end
+  if a then self.state.selected_id = a.id end
 end
 
 -- Gives a block the latest agents, its own session's first.
@@ -268,7 +272,7 @@ end)
 -- The row of the selected agent, or 1 when it's gone.
 local function selected_row(self)
   for i, a in ipairs(self.cache.agents or {}) do
-    if a.block_id == self.state.selected_id then return i end
+    if a.id == self.state.selected_id then return i end
   end
   return 1
 end
@@ -278,7 +282,7 @@ local function move(delta)
     local agents = self.cache.agents or {}
     if #agents == 0 then return end
     self.cache.notice, self.cache.moved_at = nil, rex.time.now()
-    self.state.selected_id = agents[(selected_row(self) - 1 + delta) % #agents + 1].block_id
+    self.state.selected_id = agents[(selected_row(self) - 1 + delta) % #agents + 1].id
   end
 end
 
