@@ -167,6 +167,7 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | `clock`  | `com.harrisonrodgers.clock.world`     | an hour strip for six zones; three months' calendars                |
 | `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
 | `git`    | `com.harrisonrodgers.git.overview`    | branch, uncommitted and unpushed work of every repo under `/host`   |
+| `tailnet` | `com.harrisonrodgers.tailnet.devices` | the tailnet's devices, how each is reached, which run Rex; s opens ssh |
 
 Every shortcut is a block method with default `keys` (needs Rex 1.1.0-preview.4), so `init.lua` can change it, as in
 `rex.bind("n", "com.harrisonrodgers.git.select_next")` or `rex.unbind("j", "com.harrisonrodgers.git.select_next")`, and
@@ -174,8 +175,13 @@ Every shortcut is a block method with default `keys` (needs Rex 1.1.0-preview.4)
 the default keys.
 
 After editing a plugin, run `rex config reload`. It restarts the plugins whose files changed and keeps their open blocks.
-It doesn't notice a change to `plugins/shared/`, which `agents` and `git` load: restart each of them with
+It doesn't notice a change to `plugins/shared/`, which `agents`, `git` and `tailnet` load: restart each of them with
 `rex api call server.plugin_restart '{"name":"agents"}'`.
+
+`tailnet` needs a working `tailscale` command, which the container doesn't have: Rex's built-in Tailscale doesn't list the
+devices. So run it in the Rex server of a machine that has Tailscale, with `plugins/tailnet/`, `plugins/shared/` and its
+`rex.plugin` line in that machine's `~/.config/rex/`. Or, if the container can ssh to one, add such a command to
+`COMMANDS` in `tailnet.lua`, such as `{ "ssh", "mac", "tailscale" }`.
 
 In `git`, o goes to a pane that's in the repo, s opens a shell there and w opens its remote in the browser. Going to
 another tab or session, there or in `agents`, and w need Remote Control in the Rex app's Settings > General.

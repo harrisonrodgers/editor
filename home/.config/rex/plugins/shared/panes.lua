@@ -59,4 +59,29 @@ function panes.show(from, to)
   if not ok then return "Can't show that pane: " .. tostring(err) end
 end
 
+-- Opens a new pane with `block`, a table with its flavor, options and so on, in the tab of the
+-- pane `own`. Splits the biggest terminal there, as own may be too small to share. `all` is
+-- every block, from all(). Returns an error message if it fails.
+function panes.split(own, all, block)
+  local anchor, area, columns, rows = own.block_id, 0, 0, 1
+  for _, b in ipairs(all) do
+    if b.creator_name == "com.superlogical.terminal" and b.window_id == own.window_id then
+      local h = rex.block(b.block_id)
+      local size = h and h:call("size", {}) or {}
+      local w, r = size.columns or 0, size.rows or 0
+      if w * r > area then anchor, area, columns, rows = b.block_id, w * r, w, r end
+    end
+  end
+  local ok, err = rex.session.new_split({
+    session_id = own.session_id,
+    anchor_id = anchor,
+    -- Side by side if it's wide, else below. A character is about twice as tall as it is wide.
+    direction = columns > rows * 2.5 and "horizontal" or "vertical",
+    side = "after",
+    focus = true,
+    layout = { block = block },
+  })
+  if not ok then return "Couldn't open a pane: " .. tostring(err) end
+end
+
 return panes
