@@ -301,13 +301,6 @@ local function open_agent(self)
   end)
 end
 
--- Rex sends only the first press of a held key to a function in `keys`, and drops the
--- repeats. The `key` callback gets both, so the keys worth holding are handled there.
-local HOLDABLE = {
-  j = move(1), down = move(1),
-  k = move(-1), up = move(-1),
-}
-
 local STATE_W, AGE_W = 7, 3 -- "working" and "59m"
 local MESSAGE_MIN = 12 -- leave the message out if there's less room than this
 
@@ -365,13 +358,21 @@ rex.block_type {
     end,
   },
 
-  keys = {
-    o = open_agent,
+  -- repeats: also run while the key is held.
+  methods = {
+    select_next = {
+      title = "Select Next Agent", description = "Move the selection down, or from the last one to the first.",
+      keys = { "j", "down" }, repeats = true, run = move(1),
+    },
+    select_previous = {
+      title = "Select Previous Agent", description = "Move the selection up, or from the first one to the last.",
+      keys = { "k", "up" }, repeats = true, run = move(-1),
+    },
+    open_agent = {
+      title = "Open Agent's Pane", description = "Show the pane of the selected agent.",
+      keys = "o", run = open_agent,
+    },
   },
-  key = function(self, ev)
-    local run = HOLDABLE[ev.key]
-    if run then run(self) end
-  end,
 
   draw = function(self, frame)
     local agents = self.cache.agents or {}

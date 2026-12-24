@@ -168,6 +168,11 @@ Rex's config is `home/.config/rex/init.lua`. It declares block plugins with `rex
 | `clock`  | `com.harrisonrodgers.clock.epoch`     | the Unix time, or one you type or paste, in six zones; y copies it  |
 | `git`    | `com.harrisonrodgers.git.overview`    | branch, uncommitted and unpushed work of every repo under `/host`   |
 
+Every shortcut is a block method with default `keys` (needs Rex 1.1.0-preview.4), so `init.lua` can change it, as in
+`rex.bind("n", "com.harrisonrodgers.git.select_next")` or `rex.unbind("j", "com.harrisonrodgers.git.select_next")`, and
+`rex block call -b BLOCK refresh` runs it. `rex block inspect BLOCK` lists the methods. The blocks' footers always show
+the default keys.
+
 After editing a plugin, run `rex config reload`. It restarts the plugins whose files changed and keeps their open blocks.
 It doesn't notice a change to `plugins/shared/`, which `agents` and `git` load: restart each of them with
 `rex api call server.plugin_restart '{"name":"agents"}'`.

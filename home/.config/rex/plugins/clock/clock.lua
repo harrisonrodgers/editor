@@ -365,19 +365,17 @@ end
 -- calendars. They're absolute, so the view stays put as time passes.
 
 -- Moves the strip and the viewed day, which starts from noon today.
-local function shift_strip(hours)
-  return function(self)
-    local base = self.cache.strip_base
-    if not base then return end -- no strip: the pane is too narrow, or the lookup failed
-    local view = self.cache.view
-    if not view then
-      local now = os.time()
-      local secs = period_at(self.cache.zones[1], now).secs
-      view = { start = base, day = now - (now + secs) % 86400 + 43200 }
-    end
-    view = { start = view.start + hours * 3600, day = view.day + hours * 3600 }
-    self.cache.view = view.start ~= base and view or nil
+local function shift_strip(self, hours)
+  local base = self.cache.strip_base
+  if not base then return end -- no strip: the pane is too narrow, or the lookup failed
+  local view = self.cache.view
+  if not view then
+    local now = os.time()
+    local secs = period_at(self.cache.zones[1], now).secs
+    view = { start = base, day = now - (now + secs) % 86400 + 43200 }
   end
+  view = { start = view.start + hours * 3600, day = view.day + hours * 3600 }
+  self.cache.view = view.start ~= base and view or nil
 end
 
 -- Centres the strip on the next (1) or previous (-1) clock change in any zone.
@@ -407,15 +405,6 @@ local function shift_text(hours)
   return string.format("%+dd", hours / 24)
 end
 
--- Rex sends only the first press of a held key to a function in `keys`, and drops the
--- repeats. The `key` callback gets both, so the keys worth holding are handled there.
-local HOLDABLE = {
-  h = shift_strip(-1), left = shift_strip(-1),
-  l = shift_strip(1), right = shift_strip(1),
-  H = shift_strip(-24), L = shift_strip(24),
-  n = jump_to_change(1), N = jump_to_change(-1),
-}
-
 rex.block_type {
   name = "com.harrisonrodgers.clock.world",
   title = "World clock",
@@ -427,14 +416,43 @@ rex.block_type {
     self:every(1, function() self:redraw() end)
   end,
 
-  keys = {
-    tab = function(self) self.state.calendars_hidden = not self.state.calendars_hidden end,
-    r = function(self) self.cache.view = nil end,
+  -- repeats: also run while the key is held. The two block types share their methods' names
+  -- in rex.bind, so no name is in both.
+  methods = {
+    shift_strip = {
+      title = "Shift Hours", description = "Move the strip this many whole hours later, or earlier if negative.",
+      args = { hours = "number" }, repeats = true,
+      keys = {
+        { key = "h", args = { hours = -1 }, title = "An Hour Earlier" },
+        { key = "left", args = { hours = -1 }, title = "An Hour Earlier" },
+        { key = "l", args = { hours = 1 }, title = "An Hour Later" },
+        { key = "right", args = { hours = 1 }, title = "An Hour Later" },
+        { key = "H", args = { hours = -24 }, title = "A Day Earlier" },
+        { key = "L", args = { hours = 24 }, title = "A Day Later" },
+      },
+      run = function(self, args)
+        -- Asks if run without a number, such as by a key bound without one.
+        local hours = args.hours or tonumber((self:input { title = "Shift by how many hours?" }))
+        if hours then shift_strip(self, math.floor(hours)) end
+      end,
+    },
+    next_change = {
+      title = "Next Clock Change", description = "Centre the strip on the next clock change in any zone.",
+      keys = "n", repeats = true, run = jump_to_change(1),
+    },
+    previous_change = {
+      title = "Previous Clock Change", description = "Centre the strip on the previous clock change in any zone.",
+      keys = "N", repeats = true, run = jump_to_change(-1),
+    },
+    toggle_calendars = {
+      title = "Toggle Calendars", description = "Hide or show the calendars.",
+      keys = "tab", run = function(self) self.state.calendars_hidden = not self.state.calendars_hidden end,
+    },
+    reset_strip = {
+      title = "Reset Strip", description = "Move the strip back to now.",
+      keys = "r", run = function(self) self.cache.view = nil end,
+    },
   },
-  key = function(self, ev)
-    local run = HOLDABLE[ev.key]
-    if run then run(self) end
-  end,
 
   draw = function(self, full_frame)
     local view = self.cache.view
@@ -592,7 +610,16 @@ rex.block_type {
     self:every(1, function() self:redraw() end)
   end,
 
-  keys = { r = function(self) set_typed(self, nil) end, y = yank },
+  methods = {
+    reset_time = {
+      title = "Back to Now", description = "Show the current time instead of a typed one.",
+      keys = "r", run = function(self) set_typed(self, nil) end,
+    },
+    copy_time = {
+      title = "Copy Unix Time", description = "Copy the Unix time to the clipboard.",
+      keys = "y", run = yank,
+    },
+  },
   key = epoch_key,
   on = {
     paste = function(self, ev)

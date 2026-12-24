@@ -89,7 +89,7 @@ end
 local open_blocks = {} -- this plugin's blocks, as keys
 local repos -- the last results, sorted; nil until the first check
 local notice -- why the repos couldn't be listed
-local checking_since, checked_at
+local checking, checked_at = false, nil
 
 local function redraw_all()
   for block in pairs(open_blocks) do block:redraw() end
@@ -167,15 +167,13 @@ end
 
 -- Checks in the background, once for every open block. Works from any callback.
 local function refresh()
-  local now = rex.time.now()
-  -- The time limit is for a check that failed before it could clear checking_since.
-  if checking_since and now - checking_since < 120 then return end
-  if not next(open_blocks) then return end
-  checking_since = now
+  if checking or not next(open_blocks) then return end
+  checking = true
   redraw_all()
   rex.after(0, function()
-    check()
-    checking_since, checked_at = nil, rex.time.now()
+    local ok, err = pcall(check) -- so that an error can't leave checking set
+    if not ok then notice = "The check failed: " .. tostring(err) end
+    checking, checked_at = false, rex.time.now()
     redraw_all()
   end)
 end
@@ -338,12 +336,6 @@ local open_remote = act(function(repo, own)
   return panes.ask_app(own, "client.url.open", { url = repo.url })
 end)
 
--- In the `key` callback rather than `keys`, which drops a held key's repeats.
-local HOLDABLE = {
-  j = move(1), down = move(1),
-  k = move(-1), up = move(-1),
-}
-
 rex.block_type {
   name = "com.harrisonrodgers.git.overview",
   title = "Git",
@@ -360,16 +352,33 @@ rex.block_type {
       if ev.focused and checked_at and rex.time.now() - checked_at > FOCUS_SECONDS then refresh() end
     end,
   },
-  keys = {
-    o = go_to_pane,
-    s = open_shell,
-    w = open_remote,
-    r = refresh,
+  -- repeats: also run while the key is held.
+  methods = {
+    select_next = {
+      title = "Select Next Repo", description = "Move the selection down, or from the last one to the first.",
+      keys = { "j", "down" }, repeats = true, run = move(1),
+    },
+    select_previous = {
+      title = "Select Previous Repo", description = "Move the selection up, or from the first one to the last.",
+      keys = { "k", "up" }, repeats = true, run = move(-1),
+    },
+    go_to_pane = {
+      title = "Go to Repo's Pane", description = "Show a pane that is in the selected repo.",
+      keys = "o", run = go_to_pane,
+    },
+    open_shell = {
+      title = "Open Shell in Repo", description = "Open a shell in the selected repo, in a new pane.",
+      keys = "s", run = open_shell,
+    },
+    open_remote = {
+      title = "Open Repo's Web Page", description = "Open the selected repo's remote in the browser.",
+      keys = "w", run = open_remote,
+    },
+    refresh = {
+      title = "Check Repos Again", description = "Check every repo now, without fetching.",
+      keys = "r", run = refresh,
+    },
   },
-  key = function(self, ev)
-    local run = HOLDABLE[ev.key]
-    if run then run(self) end
-  end,
 
   draw = function(self, frame)
     local look = list.look()
@@ -397,7 +406,7 @@ rex.block_type {
         { key = "o", label = "open" },
         { key = "s", label = "shell" },
         { key = "w", label = "web" },
-        { key = "r", label = checking_since and "refreshing..." or "refresh (auto in " .. seconds_left() .. "s)" },
+        { key = "r", label = checking and "refreshing..." or "refresh (auto in " .. seconds_left() .. "s)" },
       }
     end
     if #lines == 0 then
